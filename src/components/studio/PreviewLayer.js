@@ -70,6 +70,23 @@ const PreviewLayer = forwardRef(function PreviewLayer({ family, imageId }, ref) 
     [setOpacities],
   );
 
+  const showNode = useCallback(
+    (node) => {
+      const values = node?.knobs ?? {};
+      const entries = new Map(
+        Object.entries(values).map(([knob, value]) => [`${knob}:${value}`, 1]),
+      );
+
+      if (node?.changedKnob && !Object.prototype.hasOwnProperty.call(values, node.changedKnob.knob)) {
+        entries.set(`${node.changedKnob.knob}:${node.changedKnob.value}`, 1);
+      }
+
+      setOpacities(entries);
+      layerRef.current?.classList.add('is-scrubbing');
+    },
+    [setOpacities],
+  );
+
   const clear = useCallback(() => {
     setOpacities(new Map());
     layerRef.current?.classList.remove('is-scrubbing');
@@ -101,9 +118,10 @@ const PreviewLayer = forwardRef(function PreviewLayer({ family, imageId }, ref) 
       preload,
       showProgress,
       showValue,
+      showNode,
       clear,
     }),
-    [clear, preload, showProgress, showValue],
+    [clear, preload, showNode, showProgress, showValue],
   );
 
   useEffect(() => {

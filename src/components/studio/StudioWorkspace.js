@@ -10,6 +10,7 @@ import { createNode, createProject, ratioLabel } from '@/lib/studio/models.js';
 import StudioPanelSheet from './StudioPanelSheet.js';
 import StudioForkPanel from './StudioForkPanel.js';
 import StageImageBox from './StageImageBox.js';
+import LineagePanel from './LineagePanel.js';
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 const studioUiStorageKey = 'fomi-studio-ui:v1';
@@ -161,34 +162,6 @@ const StudioInspectorContent = ({ node, image, forkPanel }) => {
   );
 };
 
-const StudioLineageNodes = ({ path, currentNodeId, projectId, dispatch }) => {
-  const selectedIndex = path.findIndex((node) => node.id === currentNodeId);
-
-  return path.map((node, index) => {
-    const isCurrent = node.id === currentNodeId;
-    const isBelowCurrent = index > selectedIndex;
-    const label = getNodeLabel(node);
-
-    return (
-      <button
-        key={node.id}
-        type="button"
-        onClick={() => dispatch({ type: 'SELECT_NODE', payload: { projectId, nodeId: node.id } })}
-        aria-current={isCurrent ? 'page' : undefined}
-        className={`rounded-full border px-2.5 py-1 text-xs transition ${
-          isCurrent
-            ? 'border-sky-400 bg-sky-500/10 text-sky-100'
-            : isBelowCurrent
-              ? 'border-slate-800 bg-slate-950 text-slate-500 hover:bg-slate-800 hover:text-slate-300'
-              : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
-        }`}
-      >
-        {label}
-      </button>
-    );
-  });
-};
-
 export default function StudioWorkspace() {
   const { state, dispatch, families } = useStudioContext();
   const [loading, setLoading] = useState(true);
@@ -323,13 +296,13 @@ export default function StudioWorkspace() {
   const saveStatusText =
     state.saveStatus === 'saving' ? 'Saving' : state.saveStatus === 'error' ? 'Save failed' : 'Saved';
 
-  const showToast = (message, canUndo = false) => {
+  const showToast = useCallback((message, canUndo = false) => {
     setToast({ message, canUndo });
     if (toastTimerRef.current) {
       window.clearTimeout(toastTimerRef.current);
     }
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2200);
-  };
+  }, []);
 
   const applyTransform = useCallback((scale, x, y, updateZoom = true) => {
     const nextScale = clamp(scale, 0.5, 4);
@@ -973,27 +946,16 @@ export default function StudioWorkspace() {
 
       {layout !== 'phone' ? (
         <section className={`studio-lineage border-t border-slate-800 bg-slate-950 ${lineageOpen ? 'is-open' : 'is-closed'}`} aria-label="Lineage">
-          <div className="studio-lineage__header flex items-center justify-between gap-3 px-3">
-            <h2 className="text-[10px] font-semibold uppercase tracking-[0.24em] text-slate-400">Lineage</h2>
-            <button
-              type="button"
-              onClick={() => updatePanelSetting(layout, 'lineageOpen', !lineageOpen)}
-              className="rounded-full border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.2em] text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400"
-              aria-expanded={lineageOpen}
-            >
-              {lineageOpen ? 'Collapse' : 'Expand'}
-            </button>
-          </div>
-          {lineageOpen ? (
-            <div className="studio-lineage__content flex min-h-0 flex-wrap items-start gap-2 overflow-y-auto p-3">
-              <StudioLineageNodes
-                path={trailNodePath}
-                currentNodeId={currentNode.id}
-                projectId={activeProject.id}
-                dispatch={dispatch}
-              />
-            </div>
-          ) : null}
+          <LineagePanel
+            project={activeProject}
+            family={activeFamily}
+            currentNodeId={currentNode.id}
+            dispatch={dispatch}
+            previewRef={previewRef}
+            onMessage={showToast}
+            open={lineageOpen}
+            onToggle={() => updatePanelSetting(layout, 'lineageOpen', !lineageOpen)}
+          />
         </section>
       ) : null}
 
@@ -1062,11 +1024,13 @@ export default function StudioWorkspace() {
           />
         ) : panelSettings.phone.sheet === 'lineage' ? (
           <div className="studio-sheet-lineage">
-            <StudioLineageNodes
-              path={trailNodePath}
+            <LineagePanel
+              project={activeProject}
+              family={activeFamily}
               currentNodeId={currentNode.id}
-              projectId={activeProject.id}
               dispatch={dispatch}
+              previewRef={previewRef}
+              onMessage={showToast}
             />
           </div>
         ) : (

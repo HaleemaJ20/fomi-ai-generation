@@ -95,6 +95,7 @@ const removeSubtree = (project, nodeId) => {
   const nextProject = {
     ...project,
     nodes: remainingNodes,
+    promotedNodeId: subtree.has(project.promotedNodeId) ? null : project.promotedNodeId,
     updatedAt: new Date().toISOString(),
   };
 
@@ -258,7 +259,7 @@ export const studioReducer = (state = makeInitialStudioState(), action = {}) => 
     case 'DELETE_NODE': {
       const { projectId, nodeId } = action.payload;
       const project = state.projects.find((entry) => entry.id === projectId);
-      if (!project) {
+      if (!project || nodeId === project.rootNodeId || !project.nodes.some((node) => node.id === nodeId)) {
         return state;
       }
 
