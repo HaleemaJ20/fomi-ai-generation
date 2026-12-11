@@ -229,12 +229,6 @@ fomi-assessment/
 - `next/image` is used for local asset previews, and the app avoids loading large remote images except for configured Unsplash hosts.
 - The mock generation route intentionally delays responses to make the UI feel like a real model pipeline without external network dependencies.
 
-## Deployment on Vercel
-1. Import the repository into Vercel.
-2. Select the `Next.js` preset.
-3. Deploy without setting environment variables; the app does not require any runtime env vars.
-4. After deployment, replace the placeholder in the “Live demo” section with the Vercel URL.
-
 ## Credits
 - Unsplash photographer names are stored in the `photographer` field within `src/data/mockLibrary.json` and are used as the mock credit metadata for downloaded image content.
 - Video clips use stock-video metadata and are described as stock video sources in the generated library JSON.
