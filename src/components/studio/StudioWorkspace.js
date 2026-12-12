@@ -2,22 +2,25 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { cloneElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, GitBranch, MoreHorizontal, Redo2, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useStudioContext } from '@/context/studio/StudioContext';
 import { findImage, formatValue } from '@/lib/studio/knobs.js';
+import { getLineageNodeLabel, getLineageNodeTitle } from '@/lib/studio/lineageLayout.js';
 import { createNode, createProject, ratioLabel } from '@/lib/studio/models.js';
 import StudioPanelSheet from './StudioPanelSheet.js';
 import StudioForkPanel from './StudioForkPanel.js';
 import StageImageBox from './StageImageBox.js';
-import LineagePanel from './LineagePanel.js';
+import LineageFocusPanel from './LineageFocusPanel.js';
 
+const CompareDialog = dynamic(() => import('./CompareDialog.js'), { ssr: false });
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 const studioUiStorageKey = 'fomi-studio-ui:v1';
 const defaultPanelSettings = {
-  desktop: { inspectorOpen: true, lineageOpen: true },
-  tablet: { inspectorOpen: false, lineageOpen: true },
-  phone: { sheet: null },
+  desktop: { inspectorOpen: true, lineageOpen: true, lineageHeight: 232, lineageView: 'focus' },
+  tablet: { inspectorOpen: false, lineageOpen: true, lineageHeight: 232, lineageView: 'focus' },
+  phone: { sheet: null, lineageView: 'focus' },
 };
 
 const getStudioLayout = (width) => {
@@ -25,16 +28,17 @@ const getStudioLayout = (width) => {
     return 'desktop';
   }
 
-  return width >= 768 ? 'tablet' : 'phone';
+  return width >= 760 ? 'tablet' : 'phone';
 };
 
 const mergePanelSettings = (savedSettings) => ({
-  desktop: { ...defaultPanelSettings.desktop, ...(savedSettings?.desktop ?? {}) },
-  tablet: { ...defaultPanelSettings.tablet, ...(savedSettings?.tablet ?? {}) },
+  desktop: { ...defaultPanelSettings.desktop, ...(savedSettings?.desktop ?? {}), lineageView: 'focus' },
+  tablet: { ...defaultPanelSettings.tablet, ...(savedSettings?.tablet ?? {}), lineageView: 'focus' },
   phone: {
     ...defaultPanelSettings.phone,
     ...(savedSettings?.phone ?? {}),
     sheet: ['inspector', 'lineage', 'more'].includes(savedSettings?.phone?.sheet) ? savedSettings.phone.sheet : null,
+    lineageView: 'focus',
   },
 });
 
@@ -94,20 +98,6 @@ const createProjectObject = (family) => {
     updatedAt: new Date().toISOString(),
     nodes: [rootNode],
   });
-};
-
-const getNodeLabel = (node) => {
-  if (!node) {
-    return 'Original';
-  }
-
-  if (!node.changedKnob) {
-    return 'Original';
-  }
-
-  const knob = formatValue(node.changedKnob.knob);
-  const value = formatValue(node.changedKnob.value);
-  return `${knob}: ${value}`;
 };
 
 const getProjectPath = (project, nodeId) => {
@@ -174,7 +164,7 @@ export default function StudioWorkspace() {
   const [renameProjectId, setRenameProjectId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
   const [toast, setToast] = useState(null);
-  const [lineageHeight, setLineageHeight] = useState(180);
+  const [lineageHeight, setLineageHeight] = useState(232);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [previewPortalTarget, setPreviewPortalTarget] = useState(null);
 
@@ -200,14 +190,24 @@ export default function StudioWorkspace() {
     ? panelSettings.phone.sheet === 'lineage'
     : panelSettings[layout].lineageOpen;
 
-  const updatePanelSetting = (targetLayout, key, value) => {
+  const updatePanelSetting = useCallback((targetLayout, key, value) => {
     setPanelSettings((current) => ({
       ...current,
       [targetLayout]: { ...current[targetLayout], [key]: value },
     }));
-  };
+  }, []);
 
-  const setPhoneSheet = (sheet) => updatePanelSetting('phone', 'sheet', sheet);
+  const setPhoneSheet = useCallback((sheet) => updatePanelSetting('phone', 'sheet', sheet), [updatePanelSetting]);
+  const focusForkPanel = useCallback(() => {
+    if (layout === 'phone') setPhoneSheet('inspector');
+    else updatePanelSetting(layout, 'inspectorOpen', true);
+  }, [layout, setPhoneSheet, updatePanelSetting]);
+  const setLineageView = useCallback((view) => updatePanelSetting(layout, 'lineageView', view === 'map' ? 'focus' : view), [layout, updatePanelSetting]);
+  const saveLineageHeight = useCallback((height) => {
+    const bounded = Math.max(160, Math.min(window.innerHeight * 0.5, height));
+    setLineageHeight(bounded);
+    if (layout !== 'phone') updatePanelSetting(layout, 'lineageHeight', bounded);
+  }, [layout, updatePanelSetting]);
   const getProjectSwitcherTrigger = useCallback(
     () => (layout === 'phone' ? phoneProjectSwitcherRef.current : projectSwitcherRef.current),
     [layout],
@@ -229,7 +229,10 @@ export default function StudioWorkspace() {
     try {
       const savedSettings = window.localStorage.getItem(studioUiStorageKey);
       if (savedSettings) {
-        setPanelSettings(mergePanelSettings(JSON.parse(savedSettings)));
+        const merged = mergePanelSettings(JSON.parse(savedSettings));
+        setPanelSettings(merged);
+        const currentLayout = getStudioLayout(window.innerWidth);
+        if (currentLayout !== 'phone') setLineageHeight(merged[currentLayout].lineageHeight);
       }
     } catch {
       setPanelSettings(defaultPanelSettings);
@@ -250,6 +253,10 @@ export default function StudioWorkspace() {
       return;
     }
   }, [panelSettings, panelSettingsLoaded]);
+
+  useEffect(() => {
+    if (layout !== 'phone') setLineageHeight(panelSettings[layout].lineageHeight ?? 232);
+  }, [layout, panelSettings]);
 
   const activeProject = useMemo(() => {
     return state.projects.find((project) => project.id === state.activeProjectId) ?? state.projects[0] ?? null;
@@ -663,6 +670,20 @@ export default function StudioWorkspace() {
   };
 
   const isPromoted = activeProject ? activeProject.promotedNodeId === currentNode?.id : false;
+  const closeCompare = useCallback(() => dispatch({ type: 'CLOSE_COMPARE' }), [dispatch]);
+  const chooseCompareNode = useCallback((nodeId) => {
+    dispatch({
+      type: 'OPEN_COMPARE',
+      payload: { ...state.compare, projectId: activeProjectId, bId: nodeId },
+    });
+  }, [activeProjectId, dispatch, state.compare]);
+  const promoteCompareNode = useCallback((nodeId) => {
+    dispatch({ type: 'PROMOTE', payload: { projectId: activeProjectId, nodeId } });
+  }, [activeProjectId, dispatch]);
+  const forkFromCompare = useCallback((nodeId) => {
+    dispatch({ type: 'SELECT_NODE', payload: { projectId: activeProjectId, nodeId } });
+    focusForkPanel();
+  }, [activeProjectId, dispatch, focusForkPanel]);
 
   if (!loading && state.projects.length === 0) {
     return (
@@ -824,13 +845,14 @@ export default function StudioWorkspace() {
                   const isCurrent = node.id === currentNode.id;
                   const isBelowCurrent = trailNodePath.findIndex((pathNode) => pathNode.id === node.id) >
                     trailNodePath.findIndex((pathNode) => pathNode.id === currentNode.id);
-                  const label = getNodeLabel(node);
+                  const label = getLineageNodeLabel(activeProject.nodes, node, activeProject.rootNodeId);
                   return (
                     <button
                       key={node.id}
                       type="button"
                       onClick={() => dispatch({ type: 'SELECT_NODE', payload: { projectId: activeProject.id, nodeId: node.id } })}
                       aria-current={isCurrent ? 'page' : undefined}
+                      title={getLineageNodeTitle(node, activeProject.rootNodeId)}
                       className={`truncate rounded-full border px-2.5 py-1 text-[11px] transition ${
                         isCurrent
                           ? 'border-sky-400 bg-sky-500/10 text-sky-100'
@@ -905,6 +927,9 @@ export default function StudioWorkspace() {
                     <button type="button" onClick={handleCopyPrompt} className="rounded-full border border-slate-700 bg-slate-900 px-3 py-2 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-100 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400">
                       Copy prompt
                     </button>
+                    <button type="button" onClick={() => dispatch({ type: 'OPEN_COMPARE', payload: { projectId: activeProject.id, aId: currentNode.id, bId: null, mode: 'slider' } })} className="rounded-full border border-slate-700 bg-slate-900 px-3 py-2 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-100 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400">
+                      Compare
+                    </button>
                     <button
                       type="button"
                       onClick={toggleDirection}
@@ -946,15 +971,21 @@ export default function StudioWorkspace() {
 
       {layout !== 'phone' ? (
         <section className={`studio-lineage border-t border-slate-800 bg-slate-950 ${lineageOpen ? 'is-open' : 'is-closed'}`} aria-label="Lineage">
-          <LineagePanel
+          <LineageFocusPanel
             project={activeProject}
             family={activeFamily}
             currentNodeId={currentNode.id}
             dispatch={dispatch}
             previewRef={previewRef}
             onMessage={showToast}
+            layout={layout}
             open={lineageOpen}
             onToggle={() => updatePanelSetting(layout, 'lineageOpen', !lineageOpen)}
+            lineageHeight={lineageHeight}
+            onResize={saveLineageHeight}
+            view={panelSettings[layout].lineageView}
+            onViewChange={setLineageView}
+            onFocusFork={focusForkPanel}
           />
         </section>
       ) : null}
@@ -989,6 +1020,9 @@ export default function StudioWorkspace() {
         title={layout === 'tablet' ? 'Inspector' : panelSettings.phone.sheet === 'inspector' ? 'Knobs' : panelSettings.phone.sheet === 'lineage' ? 'Lineage' : 'More'}
         onClose={closePanelSheet}
         isDrawer={layout === 'tablet'}
+        hideHeader={layout === 'phone' && panelSettings.phone.sheet === 'lineage'}
+        contentClassName={layout === 'phone' && panelSettings.phone.sheet === 'lineage' ? 'studio-panel-sheet__content--lineage' : ''}
+        isLineage={layout === 'phone' && panelSettings.phone.sheet === 'lineage'}
       >
         {layout === 'tablet' || panelSettings.phone.sheet === 'inspector' ? (
           <StudioInspectorContent
@@ -1024,13 +1058,18 @@ export default function StudioWorkspace() {
           />
         ) : panelSettings.phone.sheet === 'lineage' ? (
           <div className="studio-sheet-lineage">
-            <LineagePanel
+            <LineageFocusPanel
               project={activeProject}
               family={activeFamily}
               currentNodeId={currentNode.id}
               dispatch={dispatch}
               previewRef={previewRef}
               onMessage={showToast}
+              layout="phone"
+              onClose={closePanelSheet}
+              view={panelSettings.phone.lineageView}
+              onViewChange={setLineageView}
+              onFocusFork={focusForkPanel}
             />
           </div>
         ) : (
@@ -1211,6 +1250,18 @@ export default function StudioWorkspace() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {state.compare && (!state.compare.projectId || state.compare.projectId === activeProject.id) ? (
+        <CompareDialog
+          compare={state.compare}
+          project={activeProject}
+          family={activeFamily}
+          onClose={closeCompare}
+          onChooseNode={chooseCompareNode}
+          onPromote={promoteCompareNode}
+          onFork={forkFromCompare}
+        />
       ) : null}
 
       {toast ? (

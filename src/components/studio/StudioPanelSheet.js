@@ -5,11 +5,21 @@ import useModalScrollLock from '@/hooks/useModalScrollLock.js';
 
 const focusableSelector = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export default function StudioPanelSheet({ open, title, onClose, children, isDrawer = false }) {
+export default function StudioPanelSheet({
+  open,
+  title,
+  onClose,
+  children,
+  isDrawer = false,
+  hideHeader = false,
+  contentClassName = '',
+  isLineage = false,
+}) {
   const sheetRef = useRef(null);
   const closeRef = useRef(null);
   const dragRef = useRef(null);
   const onCloseRef = useRef(onClose);
+  const previousFocusRef = useRef(null);
   useModalScrollLock(open);
 
   onCloseRef.current = onClose;
@@ -19,9 +29,13 @@ export default function StudioPanelSheet({ open, title, onClose, children, isDra
       return undefined;
     }
 
-    closeRef.current?.focus();
+    previousFocusRef.current = document.activeElement;
+    (closeRef.current ?? sheetRef.current)?.focus();
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
+        if (document.querySelector('.studio-lineage-map-dialog, .studio-lineage-actions, .studio-lineage-delete-dialog, [data-comparing="true"]')) {
+          return;
+        }
         event.preventDefault();
         onCloseRef.current();
         return;
@@ -50,7 +64,10 @@ export default function StudioPanelSheet({ open, title, onClose, children, isDra
     };
 
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus();
+    };
   }, [open]);
 
   const handlePointerDown = (event) => {
@@ -105,25 +122,20 @@ export default function StudioPanelSheet({ open, title, onClose, children, isDra
         aria-modal={open ? 'true' : undefined}
         aria-labelledby="studio-panel-sheet-title"
         tabIndex={-1}
-        className={`studio-panel-sheet ${isDrawer ? 'is-drawer' : ''}`}
+        className={`studio-panel-sheet ${isDrawer ? 'is-drawer' : ''} ${isLineage ? 'is-lineage' : ''}`}
       >
-        <div
-          className="studio-panel-sheet__grab-area"
-          aria-hidden="true"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={finishPointerDrag}
-          onPointerCancel={finishPointerDrag}
-        >
-          <span className="studio-panel-sheet__grab-handle" />
-        </div>
-        <header className="studio-panel-sheet__header">
-          <h2 id="studio-panel-sheet-title">{title}</h2>
-          <button ref={closeRef} type="button" onClick={onCloseRef.current} className="studio-panel-sheet__close">
-            Close
-          </button>
-        </header>
-        <div className="studio-panel-sheet__content">{children}</div>
+        {hideHeader ? <h2 id="studio-panel-sheet-title" className="studio-visually-hidden">{title}</h2> : (
+          <>
+            <div className="studio-panel-sheet__grab-area" aria-hidden="true" onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={finishPointerDrag} onPointerCancel={finishPointerDrag}>
+              <span className="studio-panel-sheet__grab-handle" />
+            </div>
+            <header className="studio-panel-sheet__header">
+              <h2 id="studio-panel-sheet-title">{title}</h2>
+              <button ref={closeRef} type="button" onClick={onCloseRef.current} className="studio-panel-sheet__close">Close</button>
+            </header>
+          </>
+        )}
+        <div className={`studio-panel-sheet__content ${contentClassName}`}>{children}</div>
       </section>
     </div>
   );
