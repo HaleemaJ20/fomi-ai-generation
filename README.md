@@ -1,3 +1,10 @@
+### Development Status
+
+- **Part A:** Completed.
+- **Part B:** Work in Progress (WIP). This branch contains ongoing development in the studio section in the live demo and is not yet complete. 
+
+For the completed implementation, please refer to the `main` branch.
+
 # Fomi
 
 Fomi is a Next.js mock AI image and video generation studio for prompt-driven creative exploration.
