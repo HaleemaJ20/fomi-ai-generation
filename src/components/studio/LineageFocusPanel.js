@@ -72,7 +72,7 @@ function VersionCard({ node, project, family, selected, menu, register, selected
 export default function LineageFocusPanel({
   project, family, currentNodeId, dispatch, previewRef, onMessage, layout = 'desktop',
   open = true, onToggle, onClose, onFocusFork, lineageHeight = 232, onResize,
-  view = 'focus', onViewChange,
+  view = 'focus', onViewChange, compareMode = 'slider', portalTarget,
 }) {
   const [mapOpen, setMapOpen] = useState(false);
   const [menuNodeId, setMenuNodeId] = useState(null);
@@ -112,7 +112,7 @@ export default function LineageFocusPanel({
   const select = useCallback((id, event) => {
     if (event?.shiftKey) {
       if (compareA && compareA !== id) {
-        dispatch({ type: 'OPEN_COMPARE', payload: { projectId: project.id, aId: compareA, bId: id, mode: 'slider' } });
+        dispatch({ type: 'OPEN_COMPARE', payload: { projectId: project.id, aId: compareA, bId: id, mode: compareMode } });
         setCompareA(null);
         setAnnouncement('');
       } else {
@@ -122,7 +122,7 @@ export default function LineageFocusPanel({
       return;
     }
     dispatch({ type: 'SELECT_NODE', payload: { projectId: project.id, nodeId: id } });
-  }, [compareA, dispatch, project.id]);
+  }, [compareA, compareMode, dispatch, project.id]);
   const openMenu = useCallback((id, event) => {
     event.stopPropagation();
     triggerRefs.current.set(`${id}:menu`, event.currentTarget);
@@ -200,7 +200,7 @@ export default function LineageFocusPanel({
     if (action === 'fork') { select(node.id); onFocusFork(); }
     else if (action === 'compare') {
       select(node.id);
-      dispatch({ type: 'OPEN_COMPARE', payload: { projectId: project.id, aId: node.id, bId: null, mode: 'slider' } });
+      dispatch({ type: 'OPEN_COMPARE', payload: { projectId: project.id, aId: node.id, bId: null, mode: compareMode } });
     }
     else if (action === 'promote') {
       dispatch({ type: 'PROMOTE', payload: { projectId: project.id, nodeId: project.promotedNodeId === node.id ? null : node.id } });
@@ -235,7 +235,7 @@ export default function LineageFocusPanel({
       </div>
     );
   });
-  const menu = menuNode && typeof document !== 'undefined' ? createPortal(
+  const menu = menuNode && portalTarget ? createPortal(
     <div className={`studio-lineage-action-backdrop ${isPhone ? 'is-phone' : ''}`}>
       {isPhone ? <button className="studio-lineage-action-backdrop__scrim" aria-label="Close version actions" onClick={() => closeMenu(true)} /> : null}
       <div ref={menuRef} role={isPhone ? 'dialog' : 'menu'} aria-modal={isPhone ? 'true' : undefined} aria-label={`Actions for ${getLineageNodeTitle(menuNode, project.rootNodeId)}`} className={`studio-lineage-actions ${isPhone ? 'is-sheet' : 'is-menu'}`} style={isPhone ? undefined : menuPosition}>
@@ -246,9 +246,9 @@ export default function LineageFocusPanel({
         ))}
         {isPhone ? <button type="button" onClick={() => closeMenu(true)}>Cancel</button> : null}
       </div>
-    </div>, document.body,
+    </div>, portalTarget,
   ) : null;
-  const deleteDialog = deleteNode && typeof document !== 'undefined' ? createPortal(
+  const deleteDialog = deleteNode && portalTarget ? createPortal(
     <div className="studio-lineage-dialog-backdrop"><section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="lineage-delete-title" className="studio-lineage-delete-dialog">
       <h3 id="lineage-delete-title">Delete this version?</h3>
       <p>This will delete {subtreeCount(project.nodes, deleteId)} version{subtreeCount(project.nodes, deleteId) === 1 ? '' : 's'} in this branch. You can undo this action.</p>
@@ -257,7 +257,7 @@ export default function LineageFocusPanel({
         onMessage(`Deleted ${subtreeCount(project.nodes, deleteId)} versions.`, true);
         setDeleteId(null);
       }}>Delete</button></div>
-    </section></div>, document.body,
+    </section></div>, portalTarget,
   ) : null;
 
   const beginResize = (event) => {
@@ -324,7 +324,7 @@ export default function LineageFocusPanel({
       {menu}{deleteDialog}
       {mapOpen ? <LineageMapDialog project={project} family={family} currentNodeId={currentNodeId}
         onSelectNode={select} onOpenNodeMenu={openMenu} onClose={closeMap}
-        collapsedIds={collapsedIds} onSetCollapsedIds={setCollapsedIds} /> : null}
+        collapsedIds={collapsedIds} onSetCollapsedIds={setCollapsedIds} portalTarget={portalTarget} /> : null}
     </section>
   );
 }

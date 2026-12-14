@@ -33,7 +33,7 @@ export default function StudioPanelSheet({
     (closeRef.current ?? sheetRef.current)?.focus();
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        if (document.querySelector('.studio-lineage-map-dialog, .studio-lineage-actions, .studio-lineage-delete-dialog, [data-comparing="true"]')) {
+        if (document.querySelector('.studio-lineage-map-dialog, .studio-lineage-actions, .studio-lineage-delete-dialog, .studio-compare-dialog, [data-studio-palette], [data-studio-shortcuts], [data-comparing="true"]')) {
           return;
         }
         event.preventDefault();
@@ -108,6 +108,7 @@ export default function StudioPanelSheet({
   return (
     <div
       className={`studio-sheet-backdrop ${isDrawer ? 'is-drawer' : ''}`}
+      data-region="panel-sheet"
       hidden={!open}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) {

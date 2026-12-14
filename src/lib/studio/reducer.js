@@ -286,7 +286,9 @@ export const studioReducer = (state = makeInitialStudioState(), action = {}) => 
           return {
             ...project,
             nodes: project.nodes.map((node) =>
-              node.id === nodeId ? { ...node, prompt, modified: true, notes: node.notes ?? '' } : node,
+              node.id === nodeId
+                ? { ...node, savedPrompt: node.savedPrompt ?? node.prompt, prompt, modified: true, notes: node.notes ?? '' }
+                : node,
             ),
             updatedAt: new Date().toISOString(),
           };
@@ -340,7 +342,11 @@ export const studioReducer = (state = makeInitialStudioState(), action = {}) => 
 
           return {
             ...project,
-            nodes: project.nodes.map((node) => (node.id === nodeId ? { ...node, modified: Boolean(value) } : node)),
+            nodes: project.nodes.map((node) => (
+              node.id === nodeId
+                ? { ...node, modified: Boolean(value), ...(value ? {} : { savedPrompt: node.prompt }) }
+                : node
+            )),
             updatedAt: new Date().toISOString(),
           };
         }),

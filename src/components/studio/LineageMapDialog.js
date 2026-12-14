@@ -33,7 +33,7 @@ const MapNode = memo(function MapNode({ entry, label, title, image, selected, fo
   );
 });
 
-export default function LineageMapDialog({ project, family, currentNodeId, onSelectNode, onOpenNodeMenu, onClose, collapsedIds, onSetCollapsedIds }) {
+export default function LineageMapDialog({ project, family, currentNodeId, onSelectNode, onOpenNodeMenu, onClose, collapsedIds, onSetCollapsedIds, portalTarget }) {
   useModalScrollLock(true);
   const [orientation, setOrientation] = useState('horizontal');
   const [hoveredId, setHoveredId] = useState(currentNodeId);
@@ -134,6 +134,7 @@ export default function LineageMapDialog({ project, family, currentNodeId, onSel
   }, []);
 
   useEffect(() => {
+    if (!portalTarget) return undefined;
     restoreFocusRef.current = document.activeElement;
     dialogRef.current?.querySelector('button')?.focus();
     const keydown = (event) => {
@@ -151,7 +152,7 @@ export default function LineageMapDialog({ project, family, currentNodeId, onSel
       document.removeEventListener('keydown', keydown);
       if (restoreFocusRef.current?.isConnected) restoreFocusRef.current.focus();
     };
-  }, [onClose]);
+  }, [onClose, portalTarget]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -278,7 +279,7 @@ export default function LineageMapDialog({ project, family, currentNodeId, onSel
     }
   };
   const collapseAll = () => onSetCollapsedIds(new Set(project.nodes.filter((node) => project.nodes.some((child) => child.parentId === node.id)).map((node) => node.id)));
-  if (typeof document === 'undefined') return null;
+  if (!portalTarget) return null;
 
   return createPortal(
     <div className="studio-lineage-map-backdrop">
@@ -327,6 +328,6 @@ export default function LineageMapDialog({ project, family, currentNodeId, onSel
           <button type="button" onClick={() => { onSelectNode(currentNodeId); onClose(); }}>Show on stage</button>
         </footer>
       </section>
-    </div>, document.body,
+    </div>, portalTarget,
   );
 }

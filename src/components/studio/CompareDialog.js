@@ -36,6 +36,8 @@ export default function CompareDialog({
   onChooseNode,
   onPromote,
   onFork,
+  onModeChange,
+  portalTarget,
 }) {
   useModalScrollLock(true);
   const [mode, setMode] = useState(compare.mode ?? 'slider');
@@ -133,6 +135,7 @@ export default function CompareDialog({
   }, []);
 
   useEffect(() => {
+    if (!portalTarget) return undefined;
     restoreFocusRef.current = document.activeElement;
     dialogRef.current?.querySelector('[data-initial-focus]')?.focus();
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -163,7 +166,7 @@ export default function CompareDialog({
       document.removeEventListener('keydown', handleKeys);
       if (restoreFocusRef.current?.isConnected) restoreFocusRef.current.focus();
     };
-  }, [onClose]);
+  }, [onClose, portalTarget]);
 
   useEffect(() => {
     if (mode !== 'blink' || reducedMotion || !blinkPlaying || !nodeB) return undefined;
@@ -283,6 +286,7 @@ export default function CompareDialog({
   };
   const setComparisonMode = (nextMode) => {
     setMode(nextMode);
+    onModeChange(nextMode);
     if (nextMode === 'blink') {
       setBlinkShowsB(false);
       setBlinkPlaying(true);
@@ -291,10 +295,10 @@ export default function CompareDialog({
   const imageBoxStyle = { width: boxSize.width, height: boxSize.height };
   const hasImages = Boolean(nodeA && nodeB && imageA && imageB);
 
-  if (typeof document === 'undefined' || !nodeA || !imageA) return null;
+  if (!portalTarget || !nodeA || !imageA) return null;
 
   return createPortal(
-    <div className="studio-compare-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div data-region="compare-dialog" className="studio-compare-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="studio-compare-title" className="studio-compare-dialog">
         <header className="studio-compare-header">
           <div className="studio-compare-heading">
@@ -398,6 +402,6 @@ export default function CompareDialog({
         </footer>
       </section>
     </div>,
-    document.body,
+    portalTarget,
   );
 }

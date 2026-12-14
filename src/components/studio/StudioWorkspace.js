@@ -3,18 +3,21 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { cloneElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, GitBranch, MoreHorizontal, Redo2, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, GitBranch, MoreHorizontal, Redo2, Search, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useStudioContext } from '@/context/studio/StudioContext';
-import { findImage, formatValue } from '@/lib/studio/knobs.js';
+import { findImage } from '@/lib/studio/knobs.js';
 import { getLineageNodeLabel, getLineageNodeTitle } from '@/lib/studio/lineageLayout.js';
 import { createNode, createProject, ratioLabel } from '@/lib/studio/models.js';
+import useStudioShortcuts from '@/hooks/studio/useStudioShortcuts.js';
 import StudioPanelSheet from './StudioPanelSheet.js';
 import StudioForkPanel from './StudioForkPanel.js';
 import StageImageBox from './StageImageBox.js';
 import LineageFocusPanel from './LineageFocusPanel.js';
+import StudioInspectorContent from './StudioInspectorContent.js';
 
 const CompareDialog = dynamic(() => import('./CompareDialog.js'), { ssr: false });
+const StudioCommandOverlay = dynamic(() => import('./StudioCommandOverlay.js'), { ssr: false });
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 const studioUiStorageKey = 'fomi-studio-ui:v1';
 const defaultPanelSettings = {
@@ -117,47 +120,17 @@ const getProjectPath = (project, nodeId) => {
   return path;
 };
 
-const StudioInspectorContent = ({ node, image, forkPanel }) => {
-  const [footerPortalTarget, setFooterPortalTarget] = useState(null);
-
-  return (
-    <div ref={setFooterPortalTarget} className="studio-inspector__content">
-      {cloneElement(forkPanel, { footerPortalTarget })}
-      <div className="rounded-2xl border border-slate-700 bg-slate-950/80 p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">Prompt</p>
-        <p className="mt-2 text-sm leading-6 text-slate-200">{node.prompt}</p>
-      </div>
-      <div className="rounded-2xl border border-slate-700 bg-slate-950/80 p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">Settings</p>
-        <dl className="mt-2 space-y-2 text-sm text-slate-200">
-          <div className="flex items-center justify-between gap-3">
-            <dt className="text-slate-400">Model</dt>
-            <dd>{node.settings?.model ?? 'Fomi Studio'}</dd>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <dt className="text-slate-400">Ratio</dt>
-            <dd>{ratioLabel(image.width, image.height)}</dd>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <dt className="text-slate-400">Seed</dt>
-            <dd>{node.settings?.seed ?? 0}</dd>
-          </div>
-        </dl>
-      </div>
-      <div className="rounded-2xl border border-slate-700 bg-slate-950/80 p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">Notes</p>
-        <p className="mt-2 text-sm leading-6 text-slate-300">{node.notes || 'No notes for this variation.'}</p>
-      </div>
-    </div>
-  );
-};
-
 export default function StudioWorkspace() {
   const { state, dispatch, families } = useStudioContext();
   const [loading, setLoading] = useState(true);
   const [layout, setLayout] = useState('desktop');
   const [panelSettings, setPanelSettings] = useState(defaultPanelSettings);
   const [panelSettingsLoaded, setPanelSettingsLoaded] = useState(false);
+  const [projectUi, setProjectUi] = useState({});
+  const [recentCommands, setRecentCommands] = useState([]);
+  const [compareMode, setCompareMode] = useState('slider');
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const [deleteProjectId, setDeleteProjectId] = useState(null);
@@ -167,6 +140,7 @@ export default function StudioWorkspace() {
   const [lineageHeight, setLineageHeight] = useState(232);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [previewPortalTarget, setPreviewPortalTarget] = useState(null);
+  const [portalTarget, setPortalTarget] = useState(null);
 
   const stageRef = useRef(null);
   const previewRef = useRef(null);
@@ -180,6 +154,10 @@ export default function StudioWorkspace() {
   const pinchRef = useRef(null);
   const toastTimerRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const commandTriggerRef = useRef(null);
+  const forkActionRef = useRef(null);
+  const activeUiProjectRef = useRef(null);
+  const projectUiJustSwitchedRef = useRef(false);
 
   const inspectorOpen = layout === 'desktop'
     ? panelSettings.desktop.inspectorOpen
@@ -229,13 +207,19 @@ export default function StudioWorkspace() {
     try {
       const savedSettings = window.localStorage.getItem(studioUiStorageKey);
       if (savedSettings) {
-        const merged = mergePanelSettings(JSON.parse(savedSettings));
+        const parsedSettings = JSON.parse(savedSettings);
+        const merged = mergePanelSettings(parsedSettings);
         setPanelSettings(merged);
+        setProjectUi(parsedSettings.projectUi && typeof parsedSettings.projectUi === 'object' ? parsedSettings.projectUi : {});
+        setRecentCommands(Array.isArray(parsedSettings.recentCommands) ? parsedSettings.recentCommands.slice(0, 5) : []);
         const currentLayout = getStudioLayout(window.innerWidth);
         if (currentLayout !== 'phone') setLineageHeight(merged[currentLayout].lineageHeight);
       }
     } catch {
       setPanelSettings(defaultPanelSettings);
+      setToast({ message: 'Studio interface preferences could not be loaded.', canUndo: false });
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => setToast(null), 2200);
     }
     setPanelSettingsLoaded(true);
 
@@ -248,11 +232,17 @@ export default function StudioWorkspace() {
     }
 
     try {
-      window.localStorage.setItem(studioUiStorageKey, JSON.stringify(panelSettings));
+      window.localStorage.setItem(studioUiStorageKey, JSON.stringify({
+        ...panelSettings,
+        projectUi,
+        recentCommands: recentCommands.slice(0, 5),
+      }));
     } catch {
-      return;
+      setToast({ message: 'Studio interface preferences could not be saved.', canUndo: false });
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => setToast(null), 2200);
     }
-  }, [panelSettings, panelSettingsLoaded]);
+  }, [panelSettings, panelSettingsLoaded, projectUi, recentCommands]);
 
   useEffect(() => {
     if (layout !== 'phone') setLineageHeight(panelSettings[layout].lineageHeight ?? 232);
@@ -287,6 +277,46 @@ export default function StudioWorkspace() {
 
     return findImage(activeFamily, currentNode.imageId) ?? activeFamily.base ?? null;
   }, [activeFamily, currentNode]);
+
+  useEffect(() => {
+    if (!panelSettingsLoaded || !activeProjectId || activeUiProjectRef.current === activeProjectId) return;
+    const previousProjectId = activeUiProjectRef.current;
+    if (previousProjectId) {
+      setProjectUi((current) => ({
+        ...current,
+        [previousProjectId]: { ...current[previousProjectId], panelSettings, compareMode },
+      }));
+    }
+    const savedUi = projectUi[activeProjectId];
+    const panelFallback = previousProjectId ? defaultPanelSettings : panelSettings;
+    setPanelSettings(mergePanelSettings(savedUi?.panelSettings ?? panelFallback));
+    setCompareMode(['slider', 'side-by-side', 'blink'].includes(savedUi?.compareMode) ? savedUi.compareMode : 'slider');
+    activeUiProjectRef.current = activeProjectId;
+    projectUiJustSwitchedRef.current = true;
+    if (savedUi?.selectedNodeId && savedUi.selectedNodeId !== currentNodeId && activeProject.nodes.some((node) => node.id === savedUi.selectedNodeId)) {
+      dispatch({ type: 'SELECT_NODE', payload: { projectId: activeProjectId, nodeId: savedUi.selectedNodeId } });
+    }
+  }, [activeProject, activeProjectId, compareMode, currentNodeId, dispatch, panelSettings, panelSettingsLoaded, projectUi]);
+
+  useEffect(() => {
+    if (!panelSettingsLoaded || !activeProjectId || !currentNodeId || activeUiProjectRef.current !== activeProjectId) return;
+    if (projectUiJustSwitchedRef.current) {
+      projectUiJustSwitchedRef.current = false;
+      return;
+    }
+    setProjectUi((current) => {
+      const currentProjectUi = current[activeProjectId] ?? {};
+      if (
+        currentProjectUi.selectedNodeId === currentNodeId
+        && currentProjectUi.compareMode === compareMode
+        && JSON.stringify(currentProjectUi.panelSettings) === JSON.stringify(panelSettings)
+      ) return current;
+      return {
+        ...current,
+        [activeProjectId]: { ...currentProjectUi, selectedNodeId: currentNodeId, compareMode, panelSettings },
+      };
+    });
+  }, [activeProjectId, compareMode, currentNodeId, panelSettings, panelSettingsLoaded]);
 
   const trailLeafId = activeProject?.nodes.some((node) => node.id === state.trailLeafIds?.[activeProject.id])
     ? state.trailLeafIds[activeProject.id]
@@ -481,10 +511,146 @@ export default function StudioWorkspace() {
     [],
   );
 
-  const closeProjectMenu = () => {
+  const closeProjectMenu = useCallback(() => {
     setProjectMenuOpen(false);
     getProjectSwitcherTrigger()?.focus();
-  };
+  }, [getProjectSwitcherTrigger]);
+
+  const closeCommandPalette = useCallback(() => setCommandOpen(false), []);
+  const closeShortcutsDialog = useCallback(() => {
+    setShortcutsOpen(false);
+    commandTriggerRef.current?.focus();
+  }, []);
+  const closeCompare = useCallback(() => dispatch({ type: 'CLOSE_COMPARE' }), [dispatch]);
+  const chooseCompareMode = useCallback((mode) => {
+    if (!['slider', 'side-by-side', 'blink'].includes(mode)) return;
+    setCompareMode(mode);
+    if (state.compare) {
+      dispatch({ type: 'OPEN_COMPARE', payload: { ...state.compare, mode } });
+    }
+  }, [dispatch, state.compare]);
+
+  const runPaletteEntry = useCallback((entry) => {
+    setCommandOpen(false);
+    setRecentCommands((current) => [entry.id, ...current.filter((id) => id !== entry.id)].slice(0, 5));
+    if (entry.type === 'action') {
+      switch (entry.id) {
+        case 'fork':
+          focusForkPanel();
+          window.requestAnimationFrame(() => document.getElementById('studio-fork-prompt')?.focus());
+          break;
+        case 'compare':
+          dispatch({ type: 'OPEN_COMPARE', payload: { projectId: activeProject.id, aId: currentNode.id, bId: null, mode: compareMode } });
+          break;
+        case 'promote':
+          dispatch({ type: 'PROMOTE', payload: { projectId: activeProject.id, nodeId: activeProject.promotedNodeId === currentNode.id ? null : currentNode.id } });
+          break;
+        case 'new-project':
+          setProjectMenuOpen(true);
+          setCreateProjectOpen(true);
+          break;
+        case 'undo':
+          dispatch({ type: 'UNDO' });
+          break;
+        case 'redo':
+          dispatch({ type: 'REDO' });
+          break;
+        case 'toggle-inspector':
+          if (layout === 'phone') setPhoneSheet(panelSettings.phone.sheet === 'inspector' ? null : 'inspector');
+          else updatePanelSetting(layout, 'inspectorOpen', !inspectorOpen);
+          break;
+        case 'toggle-lineage':
+          if (layout === 'phone') setPhoneSheet(panelSettings.phone.sheet === 'lineage' ? null : 'lineage');
+          else updatePanelSetting(layout, 'lineageOpen', !lineageOpen);
+          break;
+        case 'reset-projects':
+          dispatch({ type: 'RESET_SAMPLE_PROJECTS' });
+          break;
+        case 'shortcuts':
+          setShortcutsOpen(true);
+          break;
+        case 'switch-project':
+          setProjectMenuOpen(true);
+          break;
+        default:
+          break;
+      }
+    } else if (entry.type === 'project') {
+      const target = state.projects.find((project) => project.id === entry.targetId);
+      if (target) dispatch({ type: 'SELECT_NODE', payload: { projectId: target.id, nodeId: target.currentNodeId ?? target.rootNodeId } });
+    } else if (entry.type === 'node') {
+      dispatch({ type: 'SELECT_NODE', payload: { projectId: activeProject.id, nodeId: entry.targetId } });
+    }
+  }, [activeProject, compareMode, currentNode, dispatch, focusForkPanel, inspectorOpen, layout, lineageOpen, panelSettings.phone.sheet, setPhoneSheet, state.projects, updatePanelSetting]);
+
+  const handleStudioShortcut = useCallback((event) => {
+    if (event.key === 'Escape') {
+      if (shortcutsOpen) closeShortcutsDialog();
+      else if (commandOpen) closeCommandPalette();
+      else if (state.compare) closeCompare();
+      else if (deleteProjectId) setDeleteProjectId(null);
+      else if (projectMenuOpen) closeProjectMenu();
+      return;
+    }
+
+    const key = event.key.toLowerCase();
+    const modifier = event.ctrlKey || event.metaKey;
+    if (modifier && key === 'k' && !event.altKey) {
+      event.preventDefault();
+      setCommandOpen(true);
+      return;
+    }
+    if (modifier && key === 'z') {
+      event.preventDefault();
+      dispatch({ type: event.shiftKey ? 'REDO' : 'UNDO' });
+      return;
+    }
+    if (event.ctrlKey && key === 'y') {
+      event.preventDefault();
+      dispatch({ type: 'REDO' });
+      return;
+    }
+    if (key === '?' && !modifier && !event.altKey) {
+      event.preventDefault();
+      setShortcutsOpen(true);
+      return;
+    }
+    if (modifier || event.altKey || event.shiftKey) return;
+
+    if (key === 'f') {
+      event.preventDefault();
+      if (!forkActionRef.current?.()) {
+        focusForkPanel();
+        window.requestAnimationFrame(() => document.getElementById('studio-fork-prompt')?.focus());
+      }
+    } else if (key === 'c') {
+      event.preventDefault();
+      dispatch({ type: 'OPEN_COMPARE', payload: { projectId: activeProject.id, aId: currentNode.id, bId: null, mode: compareMode } });
+    } else if (key === 'p') {
+      event.preventDefault();
+      dispatch({ type: 'PROMOTE', payload: { projectId: activeProject.id, nodeId: activeProject.promotedNodeId === currentNode.id ? null : currentNode.id } });
+    } else if (key === '[' || key === ']') {
+      const siblings = activeProject.nodes.filter((node) => node.parentId === currentNode.parentId);
+      const currentIndex = siblings.findIndex((node) => node.id === currentNode.id);
+      if (siblings.length > 1) {
+        event.preventDefault();
+        const offset = key === ']' ? 1 : -1;
+        const sibling = siblings[(currentIndex + offset + siblings.length) % siblings.length];
+        dispatch({ type: 'SELECT_NODE', payload: { projectId: activeProject.id, nodeId: sibling.id } });
+      }
+    } else if (key === 'arrowup' || key === 'arrowdown') {
+      if (event.target.closest?.('[role="tree"], [role="slider"]')) return;
+      const target = key === 'arrowup'
+        ? activeProject.nodes.find((node) => node.id === currentNode.parentId)
+        : activeProject.nodes.find((node) => node.parentId === currentNode.id);
+      if (target) {
+        event.preventDefault();
+        dispatch({ type: 'SELECT_NODE', payload: { projectId: activeProject.id, nodeId: target.id } });
+      }
+    }
+  }, [activeProject, closeCommandPalette, closeCompare, closeProjectMenu, closeShortcutsDialog, commandOpen, compareMode, currentNode, deleteProjectId, dispatch, focusForkPanel, projectMenuOpen, shortcutsOpen, state.compare]);
+
+  useStudioShortcuts(handleStudioShortcut);
 
   const beginRename = (project) => {
     renameHandledRef.current = false;
@@ -670,7 +836,6 @@ export default function StudioWorkspace() {
   };
 
   const isPromoted = activeProject ? activeProject.promotedNodeId === currentNode?.id : false;
-  const closeCompare = useCallback(() => dispatch({ type: 'CLOSE_COMPARE' }), [dispatch]);
   const chooseCompareNode = useCallback((nodeId) => {
     dispatch({
       type: 'OPEN_COMPARE',
@@ -756,14 +921,16 @@ export default function StudioWorkspace() {
 
   return (
     <div
+      ref={setPortalTarget}
       className="studio-workspace bg-slate-950 text-slate-100"
+      data-region="workspace"
       data-studio-layout={layout}
       style={{
         '--lineage-height': `${lineageOpen ? lineageHeight : 48}px`,
         '--inspector-width': layout === 'desktop' && inspectorOpen ? 'var(--studio-inspector-width)' : '0px',
       }}
     >
-      <header className="studio-project-bar flex min-h-[64px] min-w-0 flex-col gap-2 border-b border-slate-800 bg-slate-950 px-3 py-2 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:px-4">
+      <header data-region="project-bar" className="studio-project-bar flex min-h-[64px] min-w-0 flex-col gap-2 border-b border-slate-800 bg-slate-950 px-3 py-2 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:px-4">
         <div className="studio-project-bar__left flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <Link href="/" aria-label="Back to Fomi" className="studio-back-link shrink-0 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-2 text-[9px] font-medium uppercase tracking-[0.16em] text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400 sm:text-[10px]">
             <ArrowLeft className="studio-back-link__icon" aria-hidden="true" size={18} />
@@ -799,10 +966,14 @@ export default function StudioWorkspace() {
         </div>
 
         <div className="studio-project-bar__right flex shrink-0 items-center justify-between gap-2 sm:justify-end">
-          <span role={state.saveStatus === 'error' ? 'alert' : 'status'} aria-live="polite" className="studio-save-status rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-300">
+          <span data-save-status={state.saveStatus} role={state.saveStatus === 'error' ? 'alert' : 'status'} aria-live="polite" className="studio-save-status rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-300">
             {saveStatusText}
           </span>
           <span className={`studio-save-dot ${state.saveStatus === 'error' ? 'is-error' : ''}`} role={state.saveStatus === 'error' ? 'alert' : 'status'} aria-label={saveStatusText} />
+          <button ref={commandTriggerRef} type="button" onClick={() => setCommandOpen(true)} aria-label="Open command palette" aria-keyshortcuts="Control+K Meta+K"
+            className="studio-command-trigger rounded-full border border-slate-700 bg-slate-900 px-2.5 py-2 text-[10px] font-medium uppercase tracking-[0.16em] text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400">
+            <Search size={16} aria-hidden="true" /><span>Commands</span>
+          </button>
           <button
             type="button"
             onClick={() => dispatch({ type: 'UNDO' })}
@@ -839,7 +1010,7 @@ export default function StudioWorkspace() {
         </div>
       </header>
 
-      <div className="studio-breadcrumb flex min-h-[52px] items-center justify-between gap-3 border-b border-slate-800 bg-slate-950 px-3 py-2">
+      <div data-region="breadcrumb" className="studio-breadcrumb flex min-h-[52px] items-center justify-between gap-3 border-b border-slate-800 bg-slate-950 px-3 py-2">
         <nav aria-label="Selected image breadcrumb" className="studio-breadcrumb__nav flex min-w-0 flex-wrap items-center gap-2 overflow-hidden text-xs text-slate-300">
                 {trailNodePath.map((node) => {
                   const isCurrent = node.id === currentNode.id;
@@ -868,12 +1039,13 @@ export default function StudioWorkspace() {
         </nav>
       </div>
 
-      <main className="studio-stage-region min-h-0 overflow-hidden border-b border-slate-800 bg-slate-950 p-3 md:p-4">
+      <main data-region="stage" className="studio-stage-region min-h-0 overflow-hidden border-b border-slate-800 bg-slate-950 p-3 md:p-4">
                 <div className="flex min-h-0 flex-1 flex-col gap-3">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="studio-stage__meta flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-slate-400">
                       <span className="rounded-full border border-slate-700 bg-slate-950 px-2 py-1">{zoomPercent}%</span>
                       {isPromoted ? <span className="rounded-full border border-amber-300 bg-amber-400 px-2 py-1 text-slate-950">Direction</span> : null}
+                      {currentNode.modified ? <span className="rounded-full border border-violet-300 bg-violet-950 px-2 py-1 text-violet-100">Modified</span> : null}
                     </div>
                     <div className="flex items-center gap-2">
                       <button type="button" onClick={() => zoomStage(-1)} className="rounded-full border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400" aria-label="Zoom out the selected image">
@@ -891,6 +1063,7 @@ export default function StudioWorkspace() {
                   <div
                     ref={stageRef}
                     className="studio-stage relative min-h-0 flex-1 overflow-hidden rounded-[22px] border border-slate-700 bg-slate-950"
+                    data-region="stage-canvas"
                     tabIndex={0}
                     onPointerDown={handleStagePointerDown}
                     onDoubleClick={handleStageDoubleClick}
@@ -915,7 +1088,7 @@ export default function StudioWorkspace() {
                     ) : null}
                   </div>
 
-                  <div className="flex shrink-0 flex-wrap items-center gap-2 pb-1">
+                  <div data-region="stage-toolbar" className="studio-stage-toolbar flex shrink-0 flex-wrap items-center gap-2 pb-1">
                     <a
                       href={selectedImage.url}
                       download={`${activeProject.id}.${selectedImage.url.split('.').pop() || 'webp'}`}
@@ -947,6 +1120,7 @@ export default function StudioWorkspace() {
       {layout === 'desktop' ? (
         <aside
           id="studio-inspector-content"
+          data-region="inspector"
           className="studio-inspector rounded-[28px] border border-slate-800 bg-slate-900 p-4"
           aria-label="Studio inspector"
           hidden={!inspectorOpen}
@@ -954,6 +1128,12 @@ export default function StudioWorkspace() {
           <StudioInspectorContent
             node={currentNode}
             image={selectedImage}
+            project={activeProject}
+            family={activeFamily}
+            dispatch={dispatch}
+            saveStatus={state.saveStatus}
+            onMessage={showToast}
+            forkActionRef={forkActionRef}
             forkPanel={
               <StudioForkPanel
                 project={activeProject}
@@ -970,7 +1150,7 @@ export default function StudioWorkspace() {
       ) : null}
 
       {layout !== 'phone' ? (
-        <section className={`studio-lineage border-t border-slate-800 bg-slate-950 ${lineageOpen ? 'is-open' : 'is-closed'}`} aria-label="Lineage">
+        <section data-region="lineage" className={`studio-lineage border-t border-slate-800 bg-slate-950 ${lineageOpen ? 'is-open' : 'is-closed'}`} aria-label="Lineage">
           <LineageFocusPanel
             project={activeProject}
             family={activeFamily}
@@ -986,12 +1166,14 @@ export default function StudioWorkspace() {
             view={panelSettings[layout].lineageView}
             onViewChange={setLineageView}
             onFocusFork={focusForkPanel}
+            compareMode={compareMode}
+            portalTarget={portalTarget}
           />
         </section>
       ) : null}
 
       {layout === 'phone' ? (
-        <nav className="studio-phone-bottom-bar" aria-label="Studio panels">
+        <nav data-region="mobile-bottom-bar" className="studio-phone-bottom-bar" aria-label="Studio panels">
           {[
             { id: 'inspector', label: 'Knobs', Icon: SlidersHorizontal },
             { id: 'lineage', label: 'Lineage', Icon: GitBranch },
@@ -1028,6 +1210,12 @@ export default function StudioWorkspace() {
           <StudioInspectorContent
             node={currentNode}
             image={selectedImage}
+            project={activeProject}
+            family={activeFamily}
+            dispatch={dispatch}
+            saveStatus={state.saveStatus}
+            onMessage={showToast}
+            forkActionRef={forkActionRef}
             forkPanel={
               <StudioForkPanel
                 project={activeProject}
@@ -1044,6 +1232,12 @@ export default function StudioWorkspace() {
           <StudioInspectorContent
             node={currentNode}
             image={selectedImage}
+            project={activeProject}
+            family={activeFamily}
+            dispatch={dispatch}
+            saveStatus={state.saveStatus}
+            onMessage={showToast}
+            forkActionRef={forkActionRef}
             forkPanel={
               <StudioForkPanel
                 project={activeProject}
@@ -1070,6 +1264,8 @@ export default function StudioWorkspace() {
               view={panelSettings.phone.lineageView}
               onViewChange={setLineageView}
               onFocusFork={focusForkPanel}
+              compareMode={compareMode}
+              portalTarget={portalTarget}
             />
           </div>
         ) : (
@@ -1101,6 +1297,7 @@ export default function StudioWorkspace() {
         <section
           ref={projectMenuRef}
           id="studio-project-switcher"
+          data-region="project-menu"
           role="dialog"
           aria-modal="false"
           aria-labelledby="studio-project-switcher-title"
@@ -1261,11 +1458,28 @@ export default function StudioWorkspace() {
           onChooseNode={chooseCompareNode}
           onPromote={promoteCompareNode}
           onFork={forkFromCompare}
+          onModeChange={chooseCompareMode}
+          portalTarget={portalTarget}
+        />
+      ) : null}
+
+      {commandOpen || shortcutsOpen ? (
+        <StudioCommandOverlay
+          project={activeProject}
+          projects={state.projects}
+          families={families}
+          recentCommands={recentCommands}
+          showPalette={commandOpen}
+          showShortcuts={shortcutsOpen}
+          onClosePalette={closeCommandPalette}
+          onCloseShortcuts={closeShortcutsDialog}
+          onRun={runPaletteEntry}
+          portalTarget={portalTarget}
         />
       ) : null}
 
       {toast ? (
-        <div role="status" aria-live="polite" className="studio-toast flex max-w-sm items-center gap-3 rounded-2xl border border-slate-700 bg-slate-900/95 px-4 py-3 text-sm text-slate-100 shadow-2xl backdrop-blur-sm">
+        <div data-region="toast" role="status" aria-live="polite" className="studio-toast flex max-w-sm items-center gap-3 rounded-2xl border border-slate-700 bg-slate-900/95 px-4 py-3 text-sm text-slate-100 shadow-2xl backdrop-blur-sm">
           <span className="flex-1">{toast.message}</span>
           {toast.canUndo ? (
             <button

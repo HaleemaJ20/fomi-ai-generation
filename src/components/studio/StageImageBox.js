@@ -66,10 +66,12 @@ export default function StageImageBox({ image, prompt, family, previewRef, onPre
     <div ref={setContainer} className="studio-stage-content absolute inset-0 flex items-center justify-center">
       <div
         className="studio-stage-image-box"
+        data-region="stage-image"
         style={{
           aspectRatio: `${image.width} / ${image.height}`,
           width: boxSize ? `${boxSize.width}px` : '100%',
           height: boxSize ? `${boxSize.height}px` : '100%',
+          '--stage-glow-image': `url("${image.url}")`,
         }}
       >
         <Image

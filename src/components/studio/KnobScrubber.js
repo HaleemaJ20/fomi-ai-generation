@@ -225,7 +225,7 @@ export default function KnobScrubber({
   );
 
   return (
-    <section className="studio-knob-scrubber">
+    <section className={`studio-knob-scrubber ${isArmed ? 'is-armed' : ''}`}>
       <div className="studio-knob-scrubber__heading">
         <h3>{knob.label}</h3>
         <p>{knob.description}</p>

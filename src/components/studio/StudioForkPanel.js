@@ -7,7 +7,7 @@ import { forkNodes } from '@/lib/studio/api.js';
 import { formatValue, getFamilyKnobs, matchWords } from '@/lib/studio/knobs.js';
 import KnobScrubber from './KnobScrubber.js';
 
-const getBranchImageIds = (project, parent) => {
+export const getBranchImageIds = (project, parent) => {
   const nodesById = new Map(project.nodes.map((node) => [node.id, node]));
   const imageIds = new Set();
   let node = parent;
@@ -37,6 +37,7 @@ export default function StudioForkPanel({
   previewRef,
   previewPortalTarget,
   footerPortalTarget,
+  forkActionRef,
   dispatch,
   onMessage,
 }) {
@@ -252,6 +253,19 @@ export default function StudioForkPanel({
     makeRequest,
   ]);
   forkRef.current = handleFork;
+  const runForkShortcut = useCallback(() => {
+    if (!canForkRef.current) return false;
+    forkRef.current?.();
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (!forkActionRef) return undefined;
+    forkActionRef.current = runForkShortcut;
+    return () => {
+      if (forkActionRef.current === runForkShortcut) forkActionRef.current = null;
+    };
+  }, [forkActionRef, runForkShortcut]);
 
   const cancelFork = () => {
     controllerRef.current?.abort();
@@ -278,34 +292,9 @@ export default function StudioForkPanel({
     setForking(false);
   }, [family.id, parent.id, previewRef, project.id]);
 
-  useEffect(() => {
-    const preview = previewRef.current;
-    const handleShortcut = (event) => {
-      if (
-        event.key.toLowerCase() !== 'f' ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLSelectElement ||
-        event.target?.isContentEditable
-      ) {
-        return;
-      }
-
-      if (canForkRef.current) {
-        event.preventDefault();
-        forkRef.current?.();
-      }
-    };
-
-    window.addEventListener('keydown', handleShortcut);
-    return () => {
-      window.removeEventListener('keydown', handleShortcut);
-      controllerRef.current?.abort();
-      preview?.clear();
-    };
+  useEffect(() => () => {
+    controllerRef.current?.abort();
+    previewRef.current?.clear();
   }, [previewRef]);
 
   return (
