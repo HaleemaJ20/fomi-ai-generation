@@ -317,7 +317,7 @@ export default function StudioForkPanel({
         {armed && armedStop ? (
           <span className="studio-fork-panel__armed-chip">
             <span>{formatValue(armed.knob)}: {armedStop.label}</span>
-            <button type="button" onClick={clearArmed} aria-label="Clear armed knob">
+            <button type="button" onClick={clearArmed} aria-label="Clear armed knob" className="st-btn">
               <X size={14} aria-hidden="true" />
             </button>
           </span>
@@ -349,10 +349,10 @@ export default function StudioForkPanel({
 
       {armed ? (
         <div className="studio-fork-panel__modes" role="group" aria-label="Fork mode">
-          <button type="button" aria-pressed={forkMode === 'single'} onClick={() => setForkMode('single')}>
+          <button type="button" aria-pressed={forkMode === 'single'} onClick={() => setForkMode('single')} className="st-btn">
             This value
           </button>
-          <button type="button" aria-pressed={forkMode === 'all'} onClick={() => setForkMode('all')}>
+          <button type="button" aria-pressed={forkMode === 'all'} onClick={() => setForkMode('all')} className="st-btn">
             All values
           </button>
         </div>
@@ -405,30 +405,28 @@ export default function StudioForkPanel({
           value={seed}
           onChange={(event) => setSeed(event.target.value)}
         />
-        <button type="button" onClick={() => setSeed(randomSeed())} aria-label="Randomize fork seed">
+        <button type="button" onClick={() => setSeed(randomSeed())} aria-label="Randomize fork seed" className="st-btn">
           <Dice5 size={16} aria-hidden="true" />
         </button>
       </label>
 
+      {error ? <p role="alert" className="studio-fork-panel__error">{error}</p> : null}
       <p className="studio-visually-hidden" role="status" aria-live="polite">{announcement}</p>
       {footerPortalTarget
         ? createPortal(
             <div className="studio-fork-panel__actions">
-              <button type="button" onClick={handleFork} disabled={!canFork}>
+              <button type="button" onClick={handleFork} disabled={!canFork} className="st-btn st-btn--primary">
                 {forking
                   ? 'Forking…'
                   : !canFork
                     ? 'Arm a knob to fork'
                     : `Fork ${textMode ? count : forkMode === 'all' ? availableValues.length : 1} variation${(textMode ? count : forkMode === 'all' ? availableValues.length : 1) === 1 ? '' : 's'}`}
               </button>
-              {forking ? <button type="button" onClick={cancelFork}>Cancel</button> : null}
-              {error ? (
-                <>
-                  <p role="alert">{error}</p>
-                  <button type="button" onClick={() => lastRequestRef.current && makeRequest(lastRequestRef.current)}>
-                    Retry
-                  </button>
-                </>
+              {forking ? <button type="button" onClick={cancelFork} className="st-btn st-btn--secondary st-btn--sm">Cancel</button> : null}
+              {!forking && error && lastRequestRef.current ? (
+                <button type="button" onClick={() => makeRequest(lastRequestRef.current)} className="st-btn st-btn--secondary st-btn--sm">
+                  Retry
+                </button>
               ) : null}
             </div>,
             footerPortalTarget,
@@ -453,7 +451,7 @@ export default function StudioForkPanel({
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={clearArmed}
                 aria-label="Clear stage preview"
-              >
+               className="st-btn">
                 Clear
               </button>
             </div>,

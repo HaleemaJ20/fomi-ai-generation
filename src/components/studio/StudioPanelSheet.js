@@ -132,7 +132,7 @@ export default function StudioPanelSheet({
             </div>
             <header className="studio-panel-sheet__header">
               <h2 id="studio-panel-sheet-title">{title}</h2>
-              <button ref={closeRef} type="button" onClick={onCloseRef.current} className="studio-panel-sheet__close">Close</button>
+              <button ref={closeRef} type="button" onClick={onCloseRef.current} className="st-btn studio-panel-sheet__close">Close</button>
             </header>
           </>
         )}

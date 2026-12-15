@@ -45,7 +45,7 @@ function VersionCard({ node, project, family, selected, menu, register, selected
           else if (selectedRef?.current === element) selectedRef.current = null;
         }}
         type="button"
-        className={`studio-focus-card__select ${selected ? 'is-selected' : ''} ${node.id === project.promotedNodeId ? 'is-promoted' : ''}`}
+        className={`st-btn st-btn--secondary studio-focus-card__select ${selected ? 'is-selected' : ''} ${node.id === project.promotedNodeId ? 'is-promoted' : ''}`}
         aria-current={selected ? 'step' : undefined}
         aria-label={getLineageNodeTitle(node, project.rootNodeId)}
         title={getLineageNodeTitle(node, project.rootNodeId)}
@@ -64,7 +64,7 @@ function VersionCard({ node, project, family, selected, menu, register, selected
         <Image src={image.url} alt="" width={layout === 'grid' ? 56 : 64} height={layout === 'grid' ? 56 : 64} sizes={layout === 'grid' ? '56px' : '64px'} className="studio-focus-card__image" draggable={false} />
         <span className="studio-focus-card__label">{getLineageNodeLabel(project.nodes, node, project.rootNodeId)}</span>
       </button>
-      <button type="button" ref={(element) => register(`${node.id}:menu`, element)} className="studio-focus-card__menu-trigger" aria-label={`Actions for ${getLineageNodeTitle(node, project.rootNodeId)}`} aria-haspopup="menu" onClick={(event) => menu.open(node.id, event)}>...</button>
+      <button type="button" ref={(element) => register(`${node.id}:menu`, element)} className="st-btn st-btn--ghost st-btn--icon studio-focus-card__menu-trigger" aria-label={`Actions for ${getLineageNodeTitle(node, project.rootNodeId)}`} aria-haspopup="menu" onClick={(event) => menu.open(node.id, event)}>...</button>
     </div>
   );
 }
@@ -223,7 +223,7 @@ export default function LineageFocusPanel({
   const focusFork = () => onFocusFork();
   const pathNodes = path.length > 5 && !expandedPath ? [...path.slice(0, 2), null, ...path.slice(-2)] : path;
   const pathItems = pathNodes.map((node, i) => {
-    if (!node) return <button key="more-path" className="studio-focus-path__expand" onClick={() => setExpandedPath(true)} aria-label={`Show ${path.length - 4} hidden versions`}>+{path.length - 4}</button>;
+    if (!node) return <button key="more-path" className="st-btn studio-focus-path__expand" onClick={() => setExpandedPath(true)} aria-label={`Show ${path.length - 4} hidden versions`}>+{path.length - 4}</button>;
     const next = pathNodes[i + 1];
     const nextIndex = next ? path.findIndex((entry) => entry.id === next.id) : path.findIndex((entry) => entry.id === node.id) + 1;
     const edge = path[nextIndex];
@@ -231,20 +231,20 @@ export default function LineageFocusPanel({
     return (
       <div className="studio-focus-path__item" key={node.id}>
         <VersionCard node={node} project={project} family={family} selected={node.id === currentNodeId} menu={{ select, open: openMenu }} register={register} selectedRef={selectedRef} layout="path" />
-        {i < pathNodes.length - 1 ? <span className="studio-focus-path__connector" title={knobTitle} role="img" aria-label={knobTitle}>{edge?.changedKnob ? formatValue(edge.changedKnob.value) : 'Variation'}</span> : null}
+        {i < pathNodes.length - 1 ? <span className="studio-focus-path__connector" title={knobTitle} role="img" aria-label={knobTitle}><ArrowRight size={12} aria-hidden="true" />{edge?.changedKnob ? formatValue(edge.changedKnob.value) : 'Variation'}</span> : null}
       </div>
     );
   });
   const menu = menuNode && portalTarget ? createPortal(
     <div className={`studio-lineage-action-backdrop ${isPhone ? 'is-phone' : ''}`}>
-      {isPhone ? <button className="studio-lineage-action-backdrop__scrim" aria-label="Close version actions" onClick={() => closeMenu(true)} /> : null}
+      {isPhone ? <button className="st-btn studio-lineage-action-backdrop__scrim" aria-label="Close version actions" onClick={() => closeMenu(true)} /> : null}
       <div ref={menuRef} role={isPhone ? 'dialog' : 'menu'} aria-modal={isPhone ? 'true' : undefined} aria-label={`Actions for ${getLineageNodeTitle(menuNode, project.rootNodeId)}`} className={`studio-lineage-actions ${isPhone ? 'is-sheet' : 'is-menu'}`} style={isPhone ? undefined : menuPosition}>
         {['fork', 'compare', 'promote', ...(menuNode.id === project.rootNodeId ? [] : ['delete'])].map((action) => (
-          <button key={action} type="button" role={isPhone ? undefined : 'menuitem'} onClick={() => act(action)}>
+          <button key={action} type="button" role={isPhone ? undefined : 'menuitem'} onClick={() => act(action)} className="st-btn">
             {action === 'fork' ? 'Fork from here' : action === 'compare' ? 'Compare with...' : action === 'promote' ? (project.promotedNodeId === menuNode.id ? 'Remove promotion' : 'Promote') : 'Delete'}
           </button>
         ))}
-        {isPhone ? <button type="button" onClick={() => closeMenu(true)}>Cancel</button> : null}
+        {isPhone ? <button type="button" onClick={() => closeMenu(true)} className="st-btn">Cancel</button> : null}
       </div>
     </div>, portalTarget,
   ) : null;
@@ -252,11 +252,11 @@ export default function LineageFocusPanel({
     <div className="studio-lineage-dialog-backdrop"><section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="lineage-delete-title" className="studio-lineage-delete-dialog">
       <h3 id="lineage-delete-title">Delete this version?</h3>
       <p>This will delete {subtreeCount(project.nodes, deleteId)} version{subtreeCount(project.nodes, deleteId) === 1 ? '' : 's'} in this branch. You can undo this action.</p>
-      <div><button type="button" onClick={() => setDeleteId(null)}>Cancel</button><button type="button" onClick={() => {
+      <div><button type="button" onClick={() => setDeleteId(null)} className="st-btn">Cancel</button><button type="button" onClick={() => {
         dispatch({ type: 'DELETE_NODE', payload: { projectId: project.id, nodeId: deleteId } });
         onMessage(`Deleted ${subtreeCount(project.nodes, deleteId)} versions.`, true);
         setDeleteId(null);
-      }}>Delete</button></div>
+      }} className="st-btn">Delete</button></div>
     </section></div>, portalTarget,
   ) : null;
 
@@ -291,17 +291,17 @@ export default function LineageFocusPanel({
       <header className="studio-focus-header">
         <div className="studio-focus-header__title"><h2>Lineage</h2><span>{project.nodes.length} versions</span></div>
         <div className="studio-lineage-segmented" role="group" aria-label="Lineage view">
-          <button type="button" aria-pressed={view === 'focus'} className={view === 'focus' ? 'is-active' : ''} onClick={() => onViewChange?.('focus')}>Focus</button>
-          <button type="button" aria-pressed="false" onClick={() => { onViewChange?.('focus'); setMapOpen(true); }}>Map</button>
+          <button type="button" aria-pressed={view === 'focus'} className={'st-btn ' + (view === 'focus' ? 'is-active' : '')} onClick={() => onViewChange?.('focus')}>Focus</button>
+          <button type="button" aria-pressed="false" onClick={() => { onViewChange?.('focus'); setMapOpen(true); }} className="st-btn">Map</button>
         </div>
-        {onToggle ? <button type="button" className="studio-focus-header__close" onClick={onToggle}>{open ? 'Collapse' : 'Expand'}</button> : null}
-        {onClose ? <button type="button" className="studio-focus-header__close" onClick={onClose}>Close</button> : null}
+        {onToggle ? <button type="button" className="st-btn studio-focus-header__close" onClick={onToggle}>{open ? 'Collapse' : 'Expand'}</button> : null}
+        {onClose ? <button type="button" className="st-btn studio-focus-header__close" onClick={onClose}>Close</button> : null}
       </header>
       {open ? <div className="studio-focus-content">
         <div className="studio-focus-path-row"><h3>Path</h3><div className="studio-focus-path" ref={pathRef}>{pathItems}</div></div>
         {path.length > 1 ? <div className="studio-focus-rewind">
           <span className="studio-focus-rewind__label">Step {index + 1} of {path.length}</span>
-          <button type="button" aria-label="Previous version" disabled={index === 0} onClick={() => scrub(index - 1, true)}><ArrowLeft size={16} aria-hidden="true" /></button>
+          <button type="button" aria-label="Previous version" disabled={index === 0} onClick={() => scrub(index - 1, true)} className="st-btn"><ArrowLeft size={16} aria-hidden="true" /></button>
           <div className="studio-focus-rewind__range">
             <input type="range" min="0" max={path.length - 1} step="1" value={index} role="slider" aria-valuemin={0} aria-valuemax={path.length - 1} aria-valuenow={index} list="studio-lineage-rewind-ticks" aria-label="Rewind selected version"
             aria-valuetext={`Step ${index + 1} of ${path.length}: ${path[index]?.changedKnob ? `${formatValue(path[index].changedKnob.knob)} ${formatValue(path[index].changedKnob.value)}` : 'Original'}`}
@@ -310,11 +310,11 @@ export default function LineageFocusPanel({
             <span className="studio-focus-rewind__ticks" aria-hidden="true">{path.map((node, step) => <span key={node.id} style={{ left: `${path.length > 1 ? step / (path.length - 1) * 100 : 0}%` }} />)}</span>
             <datalist id="studio-lineage-rewind-ticks">{path.map((node, step) => <option key={node.id} value={step} />)}</datalist>
           </div>
-          <button type="button" aria-label="Next version" disabled={index === path.length - 1} onClick={() => scrub(index + 1, true)}><ArrowRight size={16} aria-hidden="true" /></button>
+          <button type="button" aria-label="Next version" disabled={index === path.length - 1} onClick={() => scrub(index + 1, true)} className="st-btn"><ArrowRight size={16} aria-hidden="true" /></button>
         </div> : null}
-        <div className="studio-focus-row"><h3>Forks from here <span>({forks.length})</span></h3>
+        <div className={`studio-focus-row ${forks.length ? '' : 'studio-focus-row--empty'}`}><h3>Forks from here <span>({forks.length})</span></h3>
           {forks.length ? <div className="studio-focus-cards">{forks.map((node) => <VersionCard key={node.id} node={node} project={project} family={family} selected={false} menu={{ select, open: openMenu }} register={register} layout={isPhone ? 'grid' : 'row'} />)}</div>
-            : <div className="studio-focus-empty"><span>No forks yet. Arm a knob and fork.</span><button type="button" onClick={focusFork}>Open knobs</button></div>}
+            : <div className="studio-focus-empty"><span>No forks yet. Arm a knob and fork.</span><button type="button" className="st-btn st-btn--secondary st-btn--sm" onClick={focusFork}>Open knobs</button></div>}
         </div>
         {siblings.length ? <div className="studio-focus-row studio-focus-row--alternatives"><h3>Alternatives <span>({siblings.length})</span></h3><div className="studio-focus-cards">
           {siblings.map((node) => <VersionCard key={node.id} node={node} project={project} family={family} selected={false} menu={{ select, open: openMenu }} register={register} layout={isPhone ? 'grid' : 'row'} />)}

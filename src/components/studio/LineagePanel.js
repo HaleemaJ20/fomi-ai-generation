@@ -72,7 +72,7 @@ const LineageNode = memo(function LineageNode({
           event.preventDefault();
           onOpenMenu(node.id, event);
         }}
-        className={`studio-lineage-node__select ${selected ? 'is-selected' : ''} ${promoted ? 'is-promoted' : ''}`}
+        className={`st-btn studio-lineage-node__select ${selected ? 'is-selected' : ''} ${promoted ? 'is-promoted' : ''}`}
         aria-label={`${label}${promoted ? ', promoted' : ''}`}
       >
         {image ? (
@@ -94,7 +94,7 @@ const LineageNode = memo(function LineageNode({
       {childCount ? (
         <button
           type="button"
-          className="studio-lineage-node__toggle"
+          className="st-btn studio-lineage-node__toggle"
           aria-label={`${expanded ? 'Collapse' : 'Expand'} ${label} branch`}
           onClick={() => onToggleBranch(node.id, expanded)}
           tabIndex={-1}
@@ -105,7 +105,7 @@ const LineageNode = memo(function LineageNode({
       <button
         type="button"
         ref={(element) => setNodeRef(`${node.id}:menu`, element)}
-        className="studio-lineage-node__menu-trigger"
+        className="st-btn studio-lineage-node__menu-trigger"
         aria-label={`Actions for ${label}`}
         aria-haspopup="menu"
         onClick={(event) => onOpenMenu(node.id, event)}
@@ -501,7 +501,7 @@ export default function LineagePanel({
               />
               <span aria-hidden="true">{activeRewindIndex + 1}/{path.length}</span>
             </div>
-            <button type="button" className="studio-lineage-panel__fit" onClick={fitTree}>
+            <button type="button" className="st-btn studio-lineage-panel__fit" onClick={fitTree}>
               Fit
             </button>
           </>
@@ -509,7 +509,7 @@ export default function LineagePanel({
         {onToggle ? (
           <button
             type="button"
-            className="studio-lineage-panel__toggle"
+            className="st-btn studio-lineage-panel__toggle"
             onClick={onToggle}
             aria-expanded={open}
           >
@@ -519,7 +519,7 @@ export default function LineagePanel({
         {compareAId ? (
           <div className="studio-lineage-panel__compare-prompt">
             <span>Choose B by selecting another node. Esc cancels.</span>
-            <button type="button" onClick={() => setCompareAId(null)}>Cancel</button>
+            <button type="button" onClick={() => setCompareAId(null)} className="st-btn">Cancel</button>
           </div>
         ) : null}
       </header>
@@ -580,13 +580,13 @@ export default function LineagePanel({
           className="studio-lineage-menu"
           style={{ left: menuPosition.left, top: menuPosition.top }}
         >
-          <button type="button" role="menuitem" onClick={() => chooseMenuAction('fork')}>Fork from here</button>
-          <button type="button" role="menuitem" onClick={() => chooseMenuAction('compare')}>Compare with...</button>
-          <button type="button" role="menuitem" onClick={() => chooseMenuAction('promote')}>
+          <button type="button" role="menuitem" onClick={() => chooseMenuAction('fork')} className="st-btn">Fork from here</button>
+          <button type="button" role="menuitem" onClick={() => chooseMenuAction('compare')} className="st-btn">Compare with...</button>
+          <button type="button" role="menuitem" onClick={() => chooseMenuAction('promote')} className="st-btn">
             {project.promotedNodeId === activeMenuNode.id ? 'Remove promotion' : 'Promote'}
           </button>
           {activeMenuNode.id !== project.rootNodeId ? (
-            <button type="button" role="menuitem" onClick={() => chooseMenuAction('delete')}>Delete</button>
+            <button type="button" role="menuitem" onClick={() => chooseMenuAction('delete')} className="st-btn">Delete</button>
           ) : null}
         </div>
       ) : null}
@@ -607,8 +607,8 @@ export default function LineagePanel({
               You can undo this action.
             </p>
             <div>
-              <button type="button" onClick={() => setDeleteNodeId(null)}>Cancel</button>
-              <button type="button" onClick={confirmDelete}>Delete</button>
+              <button type="button" onClick={() => setDeleteNodeId(null)} className="st-btn">Cancel</button>
+              <button type="button" onClick={confirmDelete} className="st-btn">Delete</button>
             </div>
           </section>
         </div>

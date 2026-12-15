@@ -317,7 +317,7 @@ export default function CompareDialog({
                   const label = getImageLabel(project.nodes, node, project.rootNodeId);
                   const title = getLineageNodeTitle(node, project.rootNodeId);
                   return (
-                    <button key={node.id} type="button" role="option" aria-selected={node.id === nodeB?.id} onClick={() => selectB(node.id)}>
+                    <button key={node.id} type="button" role="option" aria-selected={node.id === nodeB?.id} onClick={() => selectB(node.id)} className="st-btn">
                       <Image src={image.url} alt="" width={36} height={36} sizes="36px" />
                       <span title={title}>{label}</span>
                     </button>
@@ -326,22 +326,22 @@ export default function CompareDialog({
               </div>
             </details>
           </div>
-          <button type="button" data-initial-focus aria-label="Close comparison" className="studio-compare-close" onClick={onClose}>Close</button>
+          <button type="button" data-initial-focus aria-label="Close comparison" className="st-btn studio-compare-close" onClick={onClose}>Close</button>
         </header>
 
         <div className="studio-compare-modes" role="group" aria-label="Comparison mode">
           {['slider', 'side-by-side', 'blink'].map((option) => (
-            <button key={option} type="button" aria-pressed={mode === option} onClick={() => setComparisonMode(option)}>
+            <button key={option} type="button" aria-pressed={mode === option} onClick={() => setComparisonMode(option)} className="st-btn">
               {option === 'slider' ? 'Slider' : option === 'side-by-side' ? 'Side by side' : 'Blink'}
             </button>
           ))}
           <div className="studio-compare-zoom" role="group" aria-label="Image zoom controls">
-            <button type="button" aria-label="Zoom in" onClick={() => zoomAt(1.2)}>+</button>
-            <button type="button" aria-label="Zoom out" onClick={() => zoomAt(1 / 1.2)}>−</button>
-            <button type="button" onClick={resetTransform}>Reset</button>
+            <button type="button" aria-label="Zoom in" onClick={() => zoomAt(1.2)} className="st-btn">+</button>
+            <button type="button" aria-label="Zoom out" onClick={() => zoomAt(1 / 1.2)} className="st-btn">−</button>
+            <button type="button" onClick={resetTransform} className="st-btn">Reset</button>
           </div>
           {mode === 'blink' && hasImages ? (
-            <button type="button" className="studio-compare-blink-control" onClick={() => reducedMotion ? setBlinkShowsB((current) => !current) : setBlinkPlaying((current) => !current)}>
+            <button type="button" className="st-btn studio-compare-blink-control" onClick={() => reducedMotion ? setBlinkShowsB((current) => !current) : setBlinkPlaying((current) => !current)}>
               {reducedMotion ? `Show ${blinkShowsB ? 'A' : 'B'}` : blinkPlaying ? 'Pause' : 'Play'}
             </button>
           ) : null}
@@ -358,7 +358,7 @@ export default function CompareDialog({
                 <span className="studio-compare-image__label studio-compare-image__label--a">A · {titleA}</span>
                 <span className="studio-compare-image__label studio-compare-image__label--b">B · {titleB}</span>
                 <button ref={sliderRef} type="button" role="slider" tabIndex={0} aria-label="Comparison position" aria-valuemin={0} aria-valuemax={100}
-                  aria-valuenow="50" aria-valuetext="50%" className="studio-compare-slider"
+                  aria-valuenow="50" aria-valuetext="50%" className="st-btn studio-compare-slider"
                   onKeyDown={handleSliderKeyDown} onPointerDown={handleSliderPointerDown} onPointerMove={handleSliderPointerMove}>
                   <span aria-hidden="true" />
                 </button>
@@ -375,7 +375,7 @@ export default function CompareDialog({
             ) : (
               <div className="studio-compare-empty">
                 <p>Choose version B to compare it with {labelA}.</p>
-                <button type="button" onClick={() => { setPickerOpen(true); if (pickerRef.current) pickerRef.current.open = true; }}>Choose version B</button>
+                <button type="button" onClick={() => { setPickerOpen(true); if (pickerRef.current) pickerRef.current.open = true; }} className="st-btn">Choose version B</button>
               </div>
             )}
           </div>
@@ -394,11 +394,11 @@ export default function CompareDialog({
         </section>
 
         <footer className="studio-compare-actions">
-          <button type="button" onClick={() => { onPromote(nodeA.id); onClose(); }}>Promote A</button>
-          <button type="button" disabled={!nodeB} onClick={() => { if (nodeB) { onPromote(nodeB.id); onClose(); } }}>Promote B</button>
-          <button type="button" onClick={() => { onClose(); onFork(nodeA.id); }}>Fork from A</button>
-          <button type="button" disabled={!nodeB} onClick={() => { if (nodeB) { onClose(); onFork(nodeB.id); } }}>Fork from B</button>
-          <button type="button" className="studio-compare-actions__close" onClick={onClose}>Close</button>
+          <button type="button" onClick={() => { onPromote(nodeA.id); onClose(); }} className="st-btn">Promote A</button>
+          <button type="button" disabled={!nodeB} onClick={() => { if (nodeB) { onPromote(nodeB.id); onClose(); } }} className="st-btn">Promote B</button>
+          <button type="button" onClick={() => { onClose(); onFork(nodeA.id); }} className="st-btn">Fork from A</button>
+          <button type="button" disabled={!nodeB} onClick={() => { if (nodeB) { onClose(); onFork(nodeB.id); } }} className="st-btn">Fork from B</button>
+          <button type="button" className="st-btn studio-compare-actions__close" onClick={onClose}>Close</button>
         </footer>
       </section>
     </div>,

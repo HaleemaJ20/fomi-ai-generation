@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, GitBranch, MoreHorizontal, Redo2, Search, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { ArrowLeft, ChevronDown, GitBranch, MoreHorizontal, Redo2, Search, SlidersHorizontal, Undo2 } from 'lucide-react';
 import { useStudioContext } from '@/context/studio/StudioContext';
 import { findImage } from '@/lib/studio/knobs.js';
 import { getLineageNodeLabel, getLineageNodeTitle } from '@/lib/studio/lineageLayout.js';
@@ -145,7 +145,6 @@ export default function StudioWorkspace() {
   const stageRef = useRef(null);
   const previewRef = useRef(null);
   const projectSwitcherRef = useRef(null);
-  const phoneProjectSwitcherRef = useRef(null);
   const projectMenuRef = useRef(null);
   const projectOptionsRef = useRef(null);
   const renameHandledRef = useRef(false);
@@ -186,10 +185,7 @@ export default function StudioWorkspace() {
     setLineageHeight(bounded);
     if (layout !== 'phone') updatePanelSetting(layout, 'lineageHeight', bounded);
   }, [layout, updatePanelSetting]);
-  const getProjectSwitcherTrigger = useCallback(
-    () => (layout === 'phone' ? phoneProjectSwitcherRef.current : projectSwitcherRef.current),
-    [layout],
-  );
+  const getProjectSwitcherTrigger = useCallback(() => projectSwitcherRef.current, []);
 
   const closePanelSheet = () => {
     if (layout === 'tablet') {
@@ -259,6 +255,11 @@ export default function StudioWorkspace() {
 
     return activeProject.nodes.find((node) => node.id === activeProject.currentNodeId) ?? activeProject.nodes[0] ?? null;
   }, [activeProject]);
+  const promptModified = Boolean(
+    currentNode?.modified &&
+    currentNode.savedPrompt !== undefined &&
+    currentNode.prompt !== currentNode.savedPrompt,
+  );
   const activeProjectId = activeProject?.id;
   const currentNodeId = currentNode?.id;
 
@@ -480,8 +481,7 @@ export default function StudioWorkspace() {
       if (
         projectMenuRef.current &&
         !projectMenuRef.current.contains(event.target) &&
-        !projectSwitcherRef.current?.contains(event.target) &&
-        !phoneProjectSwitcherRef.current?.contains(event.target)
+        !projectSwitcherRef.current?.contains(event.target)
       ) {
         setProjectMenuOpen(false);
       }
@@ -863,7 +863,7 @@ export default function StudioWorkspace() {
                 key={family.id}
                 type="button"
                 onClick={() => dispatch({ type: 'CREATE_PROJECT', payload: createProjectObject(family) })}
-                className="rounded-xl border border-slate-700 bg-slate-950 p-3 text-left transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                className="st-btn st-btn--secondary studio-project-create-option"
               >
                 <Image
                   src={family.base.url}
@@ -910,7 +910,7 @@ export default function StudioWorkspace() {
               setLoading(true);
               window.setTimeout(() => setLoading(false), 220);
             }}
-            className="mt-5 rounded-full border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400"
+            className="st-btn st-btn--secondary mt-5"
           >
             Retry
           </button>
@@ -932,7 +932,7 @@ export default function StudioWorkspace() {
     >
       <header data-region="project-bar" className="studio-project-bar flex min-h-[64px] min-w-0 flex-col gap-2 border-b border-slate-800 bg-slate-950 px-3 py-2 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:px-4">
         <div className="studio-project-bar__left flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-          <Link href="/" aria-label="Back to Fomi" className="studio-back-link shrink-0 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-2 text-[9px] font-medium uppercase tracking-[0.16em] text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400 sm:text-[10px]">
+          <Link href="/" aria-label="Back to Fomi" className="st-btn st-btn--ghost studio-back-link shrink-0">
             <ArrowLeft className="studio-back-link__icon" aria-hidden="true" size={18} />
             <span className="studio-back-link__text">Back to Fomi</span>
           </Link>
@@ -943,42 +943,42 @@ export default function StudioWorkspace() {
             aria-haspopup="dialog"
             aria-expanded={projectMenuOpen}
             aria-controls="studio-project-switcher"
-            className="studio-project-switcher-label shrink-0 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-2 text-[9px] font-medium uppercase tracking-[0.16em] text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400 sm:text-[10px]"
+            aria-label={`Switch project: ${activeProject.name}`}
+            title={activeProject.name}
+            className="st-btn st-btn--secondary studio-project-switcher"
           >
-            Project switcher
+            <span className="studio-project-switcher__name">{activeProject.name}</span>
+            <ChevronDown size={16} aria-hidden="true" />
           </button>
-          <button
-            ref={phoneProjectSwitcherRef}
-            type="button"
-            onClick={() => setProjectMenuOpen((current) => !current)}
-            aria-haspopup="dialog"
-            aria-expanded={projectMenuOpen}
-            aria-controls="studio-project-switcher"
-            aria-label={`Switch project. ${activeProject.name}`}
-            className="studio-phone-project-switcher min-w-0 flex-1 truncate text-left text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-sky-400"
-          >
-            {activeProject.name}
-          </button>
-          <div className="studio-project-bar__meta min-w-0 flex-1">
-            <p className="text-[9px] uppercase tracking-[0.24em] text-slate-400">Project</p>
-            <p className="truncate text-sm font-medium text-white">{activeProject.name}</p>
-          </div>
+          <span data-save-status={state.saveStatus} role={state.saveStatus === 'error' ? 'alert' : 'status'} aria-live="polite" className="studio-save-status">
+            {saveStatusText}
+          </span>
         </div>
 
         <div className="studio-project-bar__right flex shrink-0 items-center justify-between gap-2 sm:justify-end">
-          <span data-save-status={state.saveStatus} role={state.saveStatus === 'error' ? 'alert' : 'status'} aria-live="polite" className="studio-save-status rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-300">
-            {saveStatusText}
-          </span>
-          <span className={`studio-save-dot ${state.saveStatus === 'error' ? 'is-error' : ''}`} role={state.saveStatus === 'error' ? 'alert' : 'status'} aria-label={saveStatusText} />
-          <button ref={commandTriggerRef} type="button" onClick={() => setCommandOpen(true)} aria-label="Open command palette" aria-keyshortcuts="Control+K Meta+K"
-            className="studio-command-trigger rounded-full border border-slate-700 bg-slate-900 px-2.5 py-2 text-[10px] font-medium uppercase tracking-[0.16em] text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400">
+          {layout !== 'phone' ? (
+            <button
+              type="button"
+              onClick={() => updatePanelSetting(layout, 'inspectorOpen', !inspectorOpen)}
+              aria-pressed={inspectorOpen}
+              aria-expanded={inspectorOpen}
+              aria-controls={layout === 'tablet' ? 'studio-panel-sheet' : 'studio-inspector-content'}
+              aria-label={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
+              className="st-btn st-btn--ghost studio-inspector-project-toggle"
+            >
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              <span>{inspectorOpen ? 'Hide inspector' : 'Show inspector'}</span>
+            </button>
+          ) : null}
+          <button ref={commandTriggerRef} type="button" onClick={() => setCommandOpen(true)} aria-label="Commands (Ctrl K)" aria-keyshortcuts="Control+K Meta+K"
+            className="st-btn st-btn--ghost studio-command-trigger">
             <Search size={16} aria-hidden="true" /><span>Commands</span>
           </button>
           <button
             type="button"
             onClick={() => dispatch({ type: 'UNDO' })}
             disabled={!state.history?.past?.length}
-            className="studio-history-button rounded-full border border-slate-700 bg-slate-900 px-2.5 py-2 text-[9px] font-medium uppercase tracking-[0.16em] text-slate-200 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-35 focus:outline-none focus:ring-2 focus:ring-sky-400 sm:text-[10px]"
+            className="st-btn st-btn--ghost studio-history-button"
             aria-label="Undo the previous action"
           >
             <Undo2 className="studio-history-icon" aria-hidden="true" size={18} />
@@ -988,25 +988,12 @@ export default function StudioWorkspace() {
             type="button"
             onClick={() => dispatch({ type: 'REDO' })}
             disabled={!state.history?.future?.length}
-            className="studio-history-button rounded-full border border-slate-700 bg-slate-900 px-2.5 py-2 text-[9px] font-medium uppercase tracking-[0.16em] text-slate-200 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-35 focus:outline-none focus:ring-2 focus:ring-sky-400 sm:text-[10px]"
+            className="st-btn st-btn--ghost studio-history-button"
             aria-label="Redo the previous action"
           >
             <Redo2 className="studio-history-icon" aria-hidden="true" size={18} />
             <span>Redo</span>
           </button>
-          {layout !== 'phone' ? (
-            <button
-              type="button"
-              onClick={() =>
-                updatePanelSetting(layout, 'inspectorOpen', !inspectorOpen)
-              }
-              aria-expanded={inspectorOpen}
-              aria-controls={layout === 'tablet' ? 'studio-panel-sheet' : 'studio-inspector-content'}
-              className="studio-inspector-project-toggle rounded-full border border-slate-700 bg-slate-900 px-2.5 py-2 text-[10px] font-medium uppercase tracking-[0.16em] text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400"
-            >
-              Inspector
-            </button>
-          ) : null}
         </div>
       </header>
 
@@ -1024,13 +1011,7 @@ export default function StudioWorkspace() {
                       onClick={() => dispatch({ type: 'SELECT_NODE', payload: { projectId: activeProject.id, nodeId: node.id } })}
                       aria-current={isCurrent ? 'page' : undefined}
                       title={getLineageNodeTitle(node, activeProject.rootNodeId)}
-                      className={`truncate rounded-full border px-2.5 py-1 text-[11px] transition ${
-                        isCurrent
-                          ? 'border-sky-400 bg-sky-500/10 text-sky-100'
-                          : isBelowCurrent
-                            ? 'border-slate-800 bg-slate-950 text-slate-500 hover:bg-slate-800 hover:text-slate-300'
-                            : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
-                      }`}
+                      className={`st-btn st-btn--ghost studio-breadcrumb__node ${isCurrent ? 'is-current' : ''} ${isBelowCurrent ? 'is-below' : ''}`}
                     >
                       {label}
                     </button>
@@ -1045,16 +1026,18 @@ export default function StudioWorkspace() {
                     <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-slate-400">
                       <span className="rounded-full border border-slate-700 bg-slate-950 px-2 py-1">{zoomPercent}%</span>
                       {isPromoted ? <span className="rounded-full border border-amber-300 bg-amber-400 px-2 py-1 text-slate-950">Direction</span> : null}
-                      {currentNode.modified ? <span className="rounded-full border border-violet-300 bg-violet-950 px-2 py-1 text-violet-100">Modified</span> : null}
+                      {promptModified
+                        ? <span className="rounded-full border border-violet-300 bg-violet-950 px-2 py-1 text-violet-100">Modified</span>
+                        : null}
                     </div>
                     <div className="flex items-center gap-2">
-                      <button type="button" onClick={() => zoomStage(-1)} className="rounded-full border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400" aria-label="Zoom out the selected image">
+                      <button type="button" onClick={() => zoomStage(-1)} className="st-btn st-btn--secondary st-btn--icon" aria-label="Zoom out the selected image">
                         −
                       </button>
-                      <button type="button" onClick={() => zoomStage(1)} className="rounded-full border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400" aria-label="Zoom in the selected image">
+                      <button type="button" onClick={() => zoomStage(1)} className="st-btn st-btn--secondary st-btn--icon" aria-label="Zoom in the selected image">
                         +
                       </button>
-                      <button type="button" onClick={resetTransform} className="rounded-full border border-slate-700 bg-slate-900 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.2em] text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400" aria-label="Reset the selected image position">
+                      <button type="button" onClick={resetTransform} className="st-btn st-btn--secondary st-btn--sm" aria-label="Reset the selected image position">
                         Reset
                       </button>
                     </div>
@@ -1092,24 +1075,22 @@ export default function StudioWorkspace() {
                     <a
                       href={selectedImage.url}
                       download={`${activeProject.id}.${selectedImage.url.split('.').pop() || 'webp'}`}
-                      className="rounded-full border border-slate-700 bg-slate-900 px-3 py-2 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-100 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                      className="st-btn st-btn--secondary"
                       aria-label="Download the selected image"
                     >
                       Download
                     </a>
-                    <button type="button" onClick={handleCopyPrompt} className="rounded-full border border-slate-700 bg-slate-900 px-3 py-2 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-100 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400">
+                    <button type="button" onClick={handleCopyPrompt} className="st-btn st-btn--secondary">
                       Copy prompt
                     </button>
-                    <button type="button" onClick={() => dispatch({ type: 'OPEN_COMPARE', payload: { projectId: activeProject.id, aId: currentNode.id, bId: null, mode: 'slider' } })} className="rounded-full border border-slate-700 bg-slate-900 px-3 py-2 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-100 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400">
+                    <button type="button" onClick={() => dispatch({ type: 'OPEN_COMPARE', payload: { projectId: activeProject.id, aId: currentNode.id, bId: null, mode: 'slider' } })} className="st-btn st-btn--secondary">
                       Compare
                     </button>
                     <button
                       type="button"
                       onClick={toggleDirection}
                       aria-pressed={isPromoted}
-                      className={`rounded-full border px-3 py-2 text-[10px] font-medium uppercase tracking-[0.18em] transition focus:outline-none focus:ring-2 ${
-                        isPromoted ? 'border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-300 focus:ring-amber-200' : 'border-slate-700 bg-slate-900 text-slate-100 hover:bg-slate-800 focus:ring-sky-400'
-                      }`}
+                      className={`st-btn st-btn--secondary studio-stage-promote ${isPromoted ? 'is-promoted' : ''}`}
                     >
                       {isPromoted ? 'Direction on' : 'Promote as direction'}
                     </button>
@@ -1134,6 +1115,8 @@ export default function StudioWorkspace() {
             saveStatus={state.saveStatus}
             onMessage={showToast}
             forkActionRef={forkActionRef}
+            showHeader
+            onHide={() => updatePanelSetting('desktop', 'inspectorOpen', false)}
             forkPanel={
               <StudioForkPanel
                 project={activeProject}
@@ -1186,8 +1169,10 @@ export default function StudioWorkspace() {
                 type="button"
                 onClick={() => setPhoneSheet(isOpen ? null : id)}
                 aria-expanded={isOpen}
+                aria-pressed={isOpen}
                 aria-controls="studio-panel-sheet"
-                className={`studio-phone-bottom-bar__button ${isOpen ? 'is-active' : ''}`}
+                aria-label={id === 'inspector' ? (isOpen ? 'Hide inspector' : 'Show inspector') : label}
+                className={`st-btn studio-phone-bottom-bar__button ${isOpen ? 'is-active' : ''}`}
               >
                 <Icon size={18} aria-hidden="true" />
                 <span>{label}</span>
@@ -1203,7 +1188,11 @@ export default function StudioWorkspace() {
         onClose={closePanelSheet}
         isDrawer={layout === 'tablet'}
         hideHeader={layout === 'phone' && panelSettings.phone.sheet === 'lineage'}
-        contentClassName={layout === 'phone' && panelSettings.phone.sheet === 'lineage' ? 'studio-panel-sheet__content--lineage' : ''}
+        contentClassName={layout === 'phone' && panelSettings.phone.sheet === 'lineage'
+          ? 'studio-panel-sheet__content--lineage'
+          : layout === 'tablet' || panelSettings.phone.sheet === 'inspector'
+            ? 'studio-panel-sheet__content--inspector'
+            : ''}
         isLineage={layout === 'phone' && panelSettings.phone.sheet === 'lineage'}
       >
         {layout === 'tablet' || panelSettings.phone.sheet === 'inspector' ? (
@@ -1216,6 +1205,7 @@ export default function StudioWorkspace() {
             saveStatus={state.saveStatus}
             onMessage={showToast}
             forkActionRef={forkActionRef}
+            showHeader={false}
             forkPanel={
               <StudioForkPanel
                 project={activeProject}
@@ -1238,6 +1228,7 @@ export default function StudioWorkspace() {
             saveStatus={state.saveStatus}
             onMessage={showToast}
             forkActionRef={forkActionRef}
+            showHeader={false}
             forkPanel={
               <StudioForkPanel
                 project={activeProject}
@@ -1276,19 +1267,19 @@ export default function StudioWorkspace() {
                 closePanelSheet();
                 setProjectMenuOpen(true);
               }}
-            >
+             className="st-btn">
               Project switcher
             </button>
-            <button type="button" onClick={() => dispatch({ type: 'UNDO' })} disabled={!state.history?.past?.length}>
+            <button type="button" onClick={() => dispatch({ type: 'UNDO' })} disabled={!state.history?.past?.length} className="st-btn">
               Undo
             </button>
-            <button type="button" onClick={() => dispatch({ type: 'REDO' })} disabled={!state.history?.future?.length}>
+            <button type="button" onClick={() => dispatch({ type: 'REDO' })} disabled={!state.history?.future?.length} className="st-btn">
               Redo
             </button>
-            <button type="button" onClick={() => dispatch({ type: 'RESET_SAMPLE_PROJECTS' })}>
+            <button type="button" onClick={() => dispatch({ type: 'RESET_SAMPLE_PROJECTS' })} className="st-btn">
               Reset sample projects
             </button>
-            <Link href="/" onClick={closePanelSheet}>Back to Fomi</Link>
+            <Link href="/" onClick={closePanelSheet} className="st-btn">Back to Fomi</Link>
           </div>
         )}
       </StudioPanelSheet>
@@ -1308,13 +1299,13 @@ export default function StudioWorkspace() {
               <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">Project switcher</p>
               <h2 id="studio-project-switcher-title" className="mt-1 text-lg font-semibold text-white">Studio projects</h2>
             </div>
-            <button type="button" onClick={closeProjectMenu} className="rounded-full border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.2em] text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400">
+            <button type="button" onClick={closeProjectMenu} className="st-btn st-btn--ghost">
               Close
             </button>
           </div>
 
           <div className="mb-3 flex items-center justify-between gap-2">
-            <button type="button" onClick={() => setCreateProjectOpen((current) => !current)} className="rounded-full border border-sky-400 bg-sky-500 px-3 py-2 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-950 transition hover:bg-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-300">
+            <button type="button" onClick={() => setCreateProjectOpen((current) => !current)} className="st-btn st-btn--primary">
               New project
             </button>
             <span className="text-[10px] uppercase tracking-[0.2em] text-slate-400">{state.projects.length} projects</span>
@@ -1334,7 +1325,7 @@ export default function StudioWorkspace() {
                       closeProjectMenu();
                       setCreateProjectOpen(false);
                     }}
-                    className="rounded-xl border border-slate-700 bg-slate-900 p-2 text-left transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                    className="st-btn st-btn--secondary studio-project-create-option"
                   >
                     <div className="h-16 overflow-hidden rounded-lg border border-slate-700 bg-slate-950">
                       <Image src={family.base.url} alt={family.title} width={family.base.width} height={family.base.height} sizes="(max-width: 640px) 100vw, 33vw" className="h-full w-full object-cover" />
@@ -1364,7 +1355,7 @@ export default function StudioWorkspace() {
                   }}
                   role="option"
                   aria-selected={isSelected}
-                  className={`flex w-full items-center gap-3 rounded-xl border p-2 text-left transition focus:outline-none focus:ring-2 focus:ring-sky-400 ${isSelected ? 'border-sky-400 bg-sky-500/10' : 'border-slate-700 bg-slate-800/90 hover:bg-slate-800'}`}
+                  className={`st-btn st-btn--secondary studio-project-menu__project ${isSelected ? 'is-selected' : ''}`}
                 >
                     <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-700 bg-slate-950">
                       <Image src={rootImage.url} alt="" width={rootImage.width} height={rootImage.height} sizes="56px" className="h-full w-full object-cover" />
@@ -1403,13 +1394,13 @@ export default function StudioWorkspace() {
               />
             ) : null}
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => beginRename(activeProject)} className="rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400">
+              <button type="button" onClick={() => beginRename(activeProject)} className="st-btn st-btn--secondary st-btn--sm">
                 Rename selected
               </button>
-              <button type="button" onClick={() => { dispatch({ type: 'DUPLICATE_PROJECT', payload: { projectId: activeProject.id } }); closeProjectMenu(); }} className="rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400">
+              <button type="button" onClick={() => { dispatch({ type: 'DUPLICATE_PROJECT', payload: { projectId: activeProject.id } }); closeProjectMenu(); }} className="st-btn st-btn--secondary st-btn--sm">
                 Duplicate selected
               </button>
-              <button type="button" onClick={() => { setProjectMenuOpen(false); setDeleteProjectId(activeProject.id); }} className="rounded-lg border border-red-500/60 bg-red-500/10 px-2 py-1.5 text-[10px] font-medium uppercase tracking-[0.18em] text-red-200 transition hover:bg-red-500/20 focus:outline-none focus:ring-2 focus:ring-red-400">
+              <button type="button" onClick={() => { setProjectMenuOpen(false); setDeleteProjectId(activeProject.id); }} className="st-btn st-btn--secondary studio-project-menu__delete st-btn--sm">
                 Delete selected
               </button>
             </div>
@@ -1423,7 +1414,7 @@ export default function StudioWorkspace() {
             <h3 id="delete-project-title" className="text-xl font-semibold text-white">Delete project?</h3>
             <p className="mt-2 text-sm text-slate-300">This removes the project from the workspace. You can undo it from the toast.</p>
             <div className="mt-5 flex items-center justify-end gap-3">
-              <button type="button" onClick={() => setDeleteProjectId(null)} className="rounded-full border border-slate-700 bg-slate-800 px-3 py-2 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-200 transition hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-400">
+              <button type="button" onClick={() => setDeleteProjectId(null)} className="st-btn st-btn--secondary">
                 Cancel
               </button>
               <button
@@ -1440,7 +1431,7 @@ export default function StudioWorkspace() {
                   setDeleteProjectId(null);
                   setProjectMenuOpen(false);
                 }}
-                className="rounded-full border border-red-500 bg-red-500 px-3 py-2 text-[10px] font-medium uppercase tracking-[0.18em] text-white transition hover:bg-red-400 focus:outline-none focus:ring-2 focus:ring-red-400"
+                className="st-btn st-btn--secondary studio-project-menu__delete"
               >
                 Delete
               </button>
@@ -1488,7 +1479,7 @@ export default function StudioWorkspace() {
                 dispatch({ type: 'UNDO' });
                 setToast(null);
               }}
-              className="rounded-full border border-sky-400 bg-sky-500 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-950 transition hover:bg-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-300"
+              className="st-btn st-btn--primary st-btn--sm"
             >
               Undo
             </button>

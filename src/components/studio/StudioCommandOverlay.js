@@ -98,7 +98,7 @@ function StudioShortcutsDialog({ onClose }) {
   return (
     <div data-region="shortcuts-dialog" className="studio-command-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="studio-shortcuts-title" data-studio-shortcuts className="studio-command-dialog studio-shortcuts-dialog">
-        <header><h2 id="studio-shortcuts-title">Keyboard shortcuts</h2><button type="button" onClick={onClose}>Close</button></header>
+        <header><h2 id="studio-shortcuts-title">Keyboard shortcuts</h2><button type="button" onClick={onClose} className="st-btn">Close</button></header>
         <dl>{SHORTCUTS.map(([shortcut, description]) => <div key={shortcut}><dt>{shortcut}</dt><dd>{description}</dd></div>)}</dl>
       </section>
     </div>
@@ -187,7 +187,7 @@ export default function StudioCommandOverlay({
       {showPalette ? (
         <div data-region="command-palette" className="studio-command-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClosePalette(); }}>
           <section ref={paletteRef} role="dialog" aria-modal="true" aria-labelledby="studio-command-title" data-studio-palette className="studio-command-dialog" onKeyDown={handlePaletteKeyDown}>
-            <header><h2 id="studio-command-title">Command palette</h2><button type="button" onClick={onClosePalette} aria-label="Close command palette">Close</button></header>
+            <header><h2 id="studio-command-title">Command palette</h2><button type="button" onClick={onClosePalette} aria-label="Close command palette" className="st-btn">Close</button></header>
             <label htmlFor="studio-command-search">Search actions, projects, and versions</label>
             <input ref={inputRef} id="studio-command-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded={visibleEntries.length > 0}
               aria-controls="studio-command-results" aria-activedescendant={activeOptionId} value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -202,7 +202,7 @@ export default function StudioCommandOverlay({
                       const image = entry.image;
                       return (
                         <button key={entry.id} id={`studio-command-option-${index}`} type="button" role="option" aria-selected={index === selectedIndex}
-                          className={`studio-command-option ${index === selectedIndex ? 'is-active' : ''}`} onMouseEnter={() => setActiveIndex(index)} onClick={() => runSelected(entry)}>
+                          className={`st-btn studio-command-option ${index === selectedIndex ? 'is-active' : ''}`} onMouseEnter={() => setActiveIndex(index)} onClick={() => runSelected(entry)}>
                           {image ? <Image src={image.url} alt="" width={36} height={36} sizes="36px" /> : <span className="studio-command-option__icon" aria-hidden="true">⌘</span>}
                           <span className="studio-command-option__text"><strong>{entry.label}</strong><small>{entry.detail}</small></span>
                         </button>

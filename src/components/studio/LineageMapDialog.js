@@ -17,7 +17,7 @@ const MapNode = memo(function MapNode({ entry, label, title, image, selected, fo
       <button id={`lineage-map-node-${node.id}`} ref={(element) => setRef(node.id, element)} type="button" role="treeitem" aria-level={depth + 1}
         aria-posinset={posInSet} aria-setsize={setSize} aria-selected={selected}
         aria-expanded={childCount ? expanded : undefined} tabIndex={focused ? 0 : -1}
-        aria-label={title} title={title} className={`studio-lineage-map-node__card ${selected ? 'is-selected' : ''}`}
+        aria-label={title} title={title} className={`st-btn studio-lineage-map-node__card ${selected ? 'is-selected' : ''}`}
         onFocus={() => { onFocusNode(node.id); onHover(node.id); }} onBlur={() => onClearHover(node.id)}
         onMouseEnter={() => onHover(node.id)} onMouseLeave={() => onClearHover(node.id)}
         onClick={(event) => onSelect(node.id, true, event)} onKeyDown={(event) => onKeyDown(event, entry)}
@@ -25,9 +25,9 @@ const MapNode = memo(function MapNode({ entry, label, title, image, selected, fo
         <Image src={image.url} alt="" width={60} height={60} sizes="60px" className="studio-lineage-map-node__thumbnail" draggable={false} />
         <span className="studio-lineage-map-node__label">{label}</span>
       </button>
-      {childCount ? <button type="button" className="studio-lineage-map-node__branch-toggle" tabIndex={-1}
+      {childCount ? <button type="button" className="st-btn studio-lineage-map-node__branch-toggle" tabIndex={-1}
         aria-label={`${expanded ? 'Collapse' : 'Expand'} ${label} branch`} onClick={() => onToggle(node.id, expanded)}>{expanded ? '−' : '+'}</button> : null}
-      <button type="button" ref={(element) => setRef(`${node.id}:menu`, element)} className="studio-lineage-map-node__menu"
+      <button type="button" ref={(element) => setRef(`${node.id}:menu`, element)} className="st-btn studio-lineage-map-node__menu"
         aria-label={`Actions for ${title}`} aria-haspopup="menu" onClick={(event) => onMenu(node.id, event)}>...</button>
     </div>
   );
@@ -286,13 +286,13 @@ export default function LineageMapDialog({ project, family, currentNodeId, onSel
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="studio-map-title" className="studio-lineage-map-dialog">
         <header className="studio-lineage-map-dialog__header"><h2 id="studio-map-title">Lineage map</h2>
           <div className="studio-lineage-map-dialog__actions">
-            <button type="button" onClick={() => fitAll()}>Fit all</button>
-            <button type="button" onClick={() => centerSelected(transformRef.current.scale, !reducedMotion())}>Center on selected</button>
-            <button type="button" onClick={collapseAll}>Collapse all branches</button>
-            <button type="button" onClick={() => onSetCollapsedIds(new Set())}>Expand all</button>
-            <button type="button" aria-label="Zoom in" onClick={() => zoomCenter(1.2)}>+</button>
-            <button type="button" aria-label="Zoom out" onClick={() => zoomCenter(1 / 1.2)}>−</button>
-            <button type="button" onClick={onClose}>Close</button>
+            <button type="button" onClick={() => fitAll()} className="st-btn">Fit all</button>
+            <button type="button" onClick={() => centerSelected(transformRef.current.scale, !reducedMotion())} className="st-btn">Center on selected</button>
+            <button type="button" onClick={collapseAll} className="st-btn">Collapse all branches</button>
+            <button type="button" onClick={() => onSetCollapsedIds(new Set())} className="st-btn">Expand all</button>
+            <button type="button" aria-label="Zoom in" onClick={() => zoomCenter(1.2)} className="st-btn">+</button>
+            <button type="button" aria-label="Zoom out" onClick={() => zoomCenter(1 / 1.2)} className="st-btn">−</button>
+            <button type="button" onClick={onClose} className="st-btn">Close</button>
           </div>
         </header>
         <div ref={viewportRef} className={`studio-lineage-map-viewport is-${orientation}`} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
@@ -325,7 +325,7 @@ export default function LineageMapDialog({ project, family, currentNodeId, onSel
           </div>
         </div>
         <footer className="studio-lineage-map-dialog__footer"><span>{project.nodes.length} versions</span>
-          <button type="button" onClick={() => { onSelectNode(currentNodeId); onClose(); }}>Show on stage</button>
+          <button type="button" onClick={() => { onSelectNode(currentNodeId); onClose(); }} className="st-btn">Show on stage</button>
         </footer>
       </section>
     </div>, portalTarget,

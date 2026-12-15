@@ -283,7 +283,7 @@ export default function KnobScrubber({
               <button
                 key={`${knob.knob}:${stop.value}:target`}
                 type="button"
-                className={`studio-knob-scrubber__stop-target ${isDisabled ? 'is-disabled' : ''}`}
+                className={`st-btn studio-knob-scrubber__stop-target ${isDisabled ? 'is-disabled' : ''}`}
                 style={{ left: `${(index / maximum) * 100}%` }}
                 disabled={isDisabled}
                 title={isDisabled ? 'Already used in this branch' : stop.label}
